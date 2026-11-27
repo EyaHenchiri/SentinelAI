@@ -1,0 +1,48 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+
+# --- Secrets / local config ---
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+
+# --- Local databases ---
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Datasets (download locally, never commit) ---
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+*.csv
+*.arff
+*.zip
+
+# --- Large trained artifacts ---
+# Small JSON files in models/ (metrics, schema, config) ARE committed.
+models/*.joblib
+models/*.pkl
+models/*.json.bak
+
+# --- Exports / logs ---
+exports/
+*.log
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
