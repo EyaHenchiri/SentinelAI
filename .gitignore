@@ -28,6 +28,9 @@ data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 *.csv
+# Small demo sample derived from KDDTrain+ (20 rows) IS committed for Person 2.
+!data/sample.csv
+!data/sample_labels.csv
 *.arff
 *.zip
 
