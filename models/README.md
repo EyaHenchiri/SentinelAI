@@ -17,4 +17,8 @@ python -m ml.train
 python -m ml.evaluate
 ```
 
-Nothing here has been generated yet.
+Also committed: `validation_metrics.json` (full validation comparison) and `manifest.json`
+(checksums, versions, split, selection criterion). Not committed: `pipeline_<model>.joblib` (candidates).
+
+Current frozen model: xgboost @ threshold 0.4. See [`docs/status-ml.md`](../docs/status-ml.md) for
+the real results and the SHA-256 of `pipeline.joblib`.
