@@ -331,9 +331,10 @@ def test_export_csv_has_every_row_numbered_from_one():
     assert resp.headers["content-type"].startswith("text/csv")
     assert f"sentinelai_analysis_{analysis_id}.csv" in resp.headers["content-disposition"]
     lines = resp.text.strip().split("\n")
-    assert lines[0] == "row,label,attack_score,risk_score"
+    assert lines[0] == "Row,Label,Status,Detection score,Risk score,Attack family,Recommended action"
     assert len(lines) == N_ROWS + 1
-    assert lines[1] == f"1,{EXPECTED_LABELS[0]},{FAKE_SCORES[0]:.6f},{round(FAKE_SCORES[0] * 100)}"
+    # v1 scan: no status/family/action stored, so those cells stay empty (never invented)
+    assert lines[1] == f"1,{EXPECTED_LABELS[0]},,{FAKE_SCORES[0]:.6f},{round(FAKE_SCORES[0] * 100)},,"
     assert lines[-1].startswith(f"{N_ROWS},")
 
 
@@ -352,7 +353,7 @@ def test_export_pdf_is_a_pdf_with_the_disclaimer():
     assert resp.content.startswith(b"%PDF")
     text = pdf_text(resp.content)
     assert "report.csv" in text and "not a calibrated probability" in text
-    assert "Top 20 connections by Attack score" in text
+    assert "Top 20 connections by Detection score" in text and "Attack score" not in text
     import re
     assert resp.content.count(b"/Type /Page") - resp.content.count(b"/Type /Pages") == 1  # 20 rows fit on one A4 page
 
@@ -534,3 +535,43 @@ def test_invalid_novelty_switch_loads_nothing(monkeypatch):
     prediction.init_model()
     health = client.get("/health").json()
     assert health["model_loaded"] is False and "SENTINEL_NOVELTY" in health["model_error"]
+
+
+
+# --- exports with the hybrid detector's fields (Step 2) ------------------------------------
+
+
+def test_hybrid_scan_exports_status_family_and_action():
+    prediction.set_model(build_model(FakePipeline(), FAKE_CONFIG, SCHEMA), detector=FakeDetector())
+    analysis_id = post_csv(SAMPLE_BYTES, "hybrid.csv").json()["analysis_id"]
+    lines = client.get(f"/export/{analysis_id}", params={"format": "csv"}).text.strip().split("\n")
+    assert lines[1] == f"1,Attack,Attack,{FAKE_SCORES[0]:.6f},40,DoS,FAKE action"
+    assert lines[3].split(",")[:3] == ["3", "Normal", "Suspicious - needs review"]
+    text = pdf_text(client.get(f"/export/{analysis_id}", params={"format": "pdf"}).content)
+    for needed in ("Detection score", "Suspicious", "DoS", "FAKE action", "Hybrid", "not a calibrated probability"):
+        assert needed in text, needed
+
+
+def test_status_counts_split_suspicious_from_normal():
+    from backend.export import status_counts
+    analysis = {"total": 5, "attack": 2}
+    rows = [{"status": s} for s in ("detected_attack", "detected_attack", "suspicious_unknown",
+                                    "normal_activity", "normal_activity")]
+    assert status_counts(analysis, rows) == {"attack": 2, "suspicious": 1, "normal": 2, "total": 5}
+    assert status_counts(analysis, [{"status": None}] * 5)["suspicious"] is None  # v1 scan: unknown, not 0
+
+
+def test_old_predictions_table_gets_the_new_columns(tmp_path, monkeypatch):
+    import sqlite3
+    db = tmp_path / "old.db"
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE predictions (analysis_id INTEGER NOT NULL, row INTEGER NOT NULL, label TEXT NOT NULL, "
+                     "attack_probability REAL NOT NULL, risk_score INTEGER NOT NULL, PRIMARY KEY (analysis_id, row))")
+    monkeypatch.setenv("DB_PATH", str(db))
+    from backend import database
+    rows = [{"row": 0, "label": "Normal", "attack_probability": 0.1, "risk_score": 10, "status": "suspicious_unknown",
+             "attack_category": None, "recommended_action": "Manual review"}]
+    analysis_id = database.save_analysis("x.csv", "m", 0.4, 1, 1, 0, rows, None, "hybrid")
+    stored = database.get_predictions(analysis_id)[0]
+    assert stored["status"] == "suspicious_unknown" and stored["recommended_action"] == "Manual review"
+    assert database.get_analysis(analysis_id)["model_mode"] == "hybrid"

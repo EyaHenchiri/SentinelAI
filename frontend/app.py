@@ -54,12 +54,14 @@ def _sidebar(health) -> str:
     online = health.kind == "ok"
     loaded = online and bool(health.data.get("model_loaded"))
     last = _last_response()
+    mode_text, mode_kind, mode_reason = utils.mode_info(health.data if online else None)
     status = ui.side_block("System status", [
         ("API", ui.state("ok", "Online") if online else ui.state("bad", "Offline")),
         ("Model", ui.state("ok", "Loaded") if loaded else
          (ui.state("warn", "Not loaded") if online else ui.state("muted", "Unknown"))),
+        ("Mode", ui.state({"ok": "ok", "warn": "warn", "bad": "bad"}.get(mode_kind, "muted"), mode_text)),
         ("Threshold", f"{float(last['threshold']):g}" if last else ui.state("muted", "after a scan")),
-    ])
+    ], mode_reason or "")
     metrics = data.metrics() if online else None
     if metrics is not None and metrics.kind == "ok":
         m = metrics.data

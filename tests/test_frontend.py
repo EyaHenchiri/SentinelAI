@@ -57,13 +57,13 @@ def test_results_table_numbers_rows_from_one_and_joins_features():
     features = utils.parse_features(SAMPLE_BYTES).head(3)
     table = utils.build_results_table(make_predictions([0.1, 0.9, 0.4]), features)
     assert table["Row"].tolist() == [1, 2, 3]
-    assert table["Label"].tolist() == ["Normal", "Attack", "Attack"]  # words, no emoji
+    assert table["Status"].tolist() == ["Normal", "Attack", "Attack"]  # words, no emoji
     assert table["protocol_type"].tolist() == features["protocol_type"].tolist()
 
 
 def test_results_table_without_features():
     table = utils.build_results_table(make_predictions([0.2]))
-    assert list(table.columns) == ["Row", "Label", "Attack score", "Risk score"]
+    assert list(table.columns) == ["Row", "Status", "Detection score", "Risk score"]  # no Family column in v1
 
 
 def test_filter_and_sort():
@@ -361,3 +361,81 @@ def test_performance_finding():
     assert utils.performance_finding(FAKE_METRICS) == (
         "On KDDTest+, the frozen XGBoost catches 50.0 % of attacks and flags 2.00 % of normal connections by mistake.")
     assert "not been evaluated" in utils.performance_finding({"binary": {"recall": None}})
+
+
+
+# --- hybrid detector: statuses, families, SHAP, mode (test values) ----------------------------
+
+
+def hybrid_rows():
+    """FAKE detector rows: 2 attacks (DoS, no family), 1 suspicious, 1 normal."""
+    base = make_predictions([0.9, 0.95, 0.1, 0.05])
+    extra = [
+        {"status": "detected_attack", "attack_category": "DoS"},
+        {"status": "detected_attack", "attack_category": None},
+        {"status": "suspicious_unknown", "attack_category": None},
+        {"status": "normal_activity", "attack_category": None},
+    ]
+    return [{**b, **e} for b, e in zip(base, extra)]
+
+
+def test_status_of_follows_the_label_without_the_detector():
+    assert utils.status_of({"label": "Attack"}) == "detected_attack"
+    assert utils.status_of({"label": "Normal"}) == "normal_activity"
+    assert utils.status_of({"label": "Normal", "status": "suspicious_unknown"}) == "suspicious_unknown"
+
+
+def test_status_counts_add_up_and_suspicious_is_unknown_in_v1():
+    assert utils.status_counts(hybrid_rows()) == {"attack": 2, "suspicious": 1, "normal": 1, "total": 4}
+    v1 = utils.status_counts(make_predictions([0.9, 0.1]))
+    assert v1["suspicious"] is None and v1["attack"] + v1["normal"] == v1["total"]
+
+
+def test_results_table_shows_status_and_family_and_filters_suspicious():
+    table = utils.build_results_table(hybrid_rows())
+    assert table["Status"].tolist() == ["Attack", "Attack", "Suspicious", "Normal"]
+    assert table["Family"].tolist() == ["DoS", "—", "—", "—"]
+    assert utils.filter_and_sort(table, "Suspicious", "row")["Row"].tolist() == [3]
+    assert utils.filter_and_sort(table, "Normal", "row")["Row"].tolist() == [4]
+
+
+def test_tape_points_carry_the_status():
+    assert utils.tape_points(hybrid_rows())[2] == ["Attack", "Attack", "Suspicious", "Normal"]
+
+
+def test_family_counts_only_among_detected_attacks():
+    assert utils.family_counts(hybrid_rows()) == [("DoS", 1), ("Not identified", 1)]
+    assert utils.family_counts(make_predictions([0.9, 0.1])) == []  # v1: no families, no chart
+
+
+def test_shap_items_sorted_and_tolerant():
+    raw = [{"feature": "a", "value": 0.5}, {"feature": "b", "value": -2.0, "direction": "towards_normal",
+           "feature_value": "tcp", "reason": "why"}, {"value": 1.0}, "junk"]
+    items = utils.shap_items(raw)
+    assert [i["feature"] for i in items] == ["b", "a"]
+    assert items[1]["direction"] == "towards_attack" and items[1]["reason"] == ""
+    assert items[0]["feature_value"] == "tcp"
+    assert utils.shap_items(None) == []
+
+
+def test_scan_finding_mentions_rows_to_review():
+    kpis = utils.compute_kpis({"total": 18, "normal": 12, "attack": 6})
+    assert utils.scan_finding(kpis, "d.csv", 0.4, 4).endswith("4 more look unusual and need review.")
+    assert "need review" not in utils.scan_finding(kpis, "d.csv", 0.4, 0)
+
+
+def test_mode_info_reads_health():
+    assert utils.mode_info({"model_loaded": True, "model_mode": "hybrid"})[:2] == ("Hybrid", "ok")
+    assert utils.mode_info({"model_loaded": True, "model_mode": "v1_only"})[0] == "v1 only"
+    fb = utils.mode_info({"model_loaded": True, "model_mode": "v1_fallback", "model_error": "missing x"})
+    assert fb == ("v1 fallback", "warn", "missing x")
+    assert utils.mode_info({"model_loaded": False, "model_error": "bad hash"}) == ("Not loaded", "bad", "bad hash")
+    assert utils.mode_info({"model_loaded": True})[0] == "v1"  # an older API without model_mode
+    assert utils.source_text("both") == "XGBoost and Isolation Forest" and utils.source_text(None) == "—"
+
+
+def test_v1_only_mode_does_not_claim_zero_suspicious():
+    rows = [{**r, "novelty_enabled": False} for r in hybrid_rows() if r["status"] != "suspicious_unknown"]
+    assert utils.status_counts(rows)["suspicious"] is None
+    assert not utils.novelty_checked(rows) and utils.has_statuses(rows)
+    assert utils.novelty_checked([{**r, "novelty_enabled": True} for r in hybrid_rows()])

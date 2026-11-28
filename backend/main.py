@@ -79,7 +79,8 @@ def predict(file: UploadFile = File(...)) -> PredictResponse:
 
     filename = Path(file.filename or "upload.csv").name[:255]
     analysis_id = database.save_analysis(
-        filename, model.name, model.threshold, total, normal, attack, results, model.sha256
+        filename, model.name, model.threshold, total, normal, attack, results, model.sha256,
+        prediction.model_mode(),
     )
     return PredictResponse(
         analysis_id=analysis_id,

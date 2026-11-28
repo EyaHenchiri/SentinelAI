@@ -5,7 +5,7 @@
 | Date | 2026-11-28 |
 | Branch | `feature/fullstack` (created from `origin/main`) |
 | Base commit | `3178bf4` Add SentinelAI project skeleton (status first committed in `68300ad`) |
-| Stage | Hybrid integration: Step 0 (merge, checks) and Step 1 (backend) done; Step 2 (dashboard) next |
+| Stage | Hybrid integration: Steps 0, 1 (backend) and 2 (dashboard) done; Step 3 (verification) next |
 
 ## What exists (scaffold from `3178bf4`)
 
@@ -434,6 +434,42 @@ Use `$env:SENTINEL_NOVELTY = "0"` for v1 only, then restart.
 UI wording agreed: "Detection score" (not "Attack score", never "probability") and
 "Suspicious unknown activity – needs review" (shown as to-be-checked, not as an attack).
 
+### Step 2: dashboard for the hybrid detector
+
+- **Three statuses**, each with a colour, a word and an icon: Attack (red, triangle), Suspicious unknown
+  activity – needs review (amber, eye; shown as to-be-checked, never as an attack), Normal (green, check).
+  Amber now means only "Suspicious"; the inspector's "unusual value" marks moved to the accent colour.
+- Scan page: KPI strip Attack / Suspicious / Normal / Connections / Attack share (the three statuses add up
+  to the total); connection tape and score histogram coloured by status; table with a Status column
+  (glyph + word + colour), a Family column and the filter All / Attack / Suspicious / Normal; an
+  "Attack family" bar list among the Attack rows next to the protocol/service/flag lists.
+- Connection inspector: for an Attack or Suspicious row, detection source, predicted family (or "—"),
+  recommended action, and the SHAP top 5 as signed horizontal bars (right = towards Attack, left =
+  towards Normal) with the feature, its value and the "reason" text, plus "SHAP shows the model's
+  contributions, not proof of cause."
+- "Detection score" everywhere in the UI, PDF and CSV (JSON keys unchanged).
+- Mode from `/health` beside the page title and in the sidebar (Hybrid / v1 only / v1 fallback / not
+  loaded) with `model_error` as the reason; a notice on the Scan page in v1 fallback.
+- Without the novelty detector the interface does not claim "0 suspicious": `v1 only` shows "—"
+  ("novelty detector off"), `v1 fallback` shows "—" ("needs the hybrid detector") and hides the
+  Suspicious filter, families and SHAP.
+- Exports: `predictions` stores `status`, `attack_category`, `recommended_action`; `analyses` stores
+  `model_mode` (added automatically to older databases). CSV columns: Row, Label, Status, Detection score,
+  Risk score, Attack family, Recommended action. PDF: mode, 5 KPIs, a 3-part status bar, status and family
+  in the top rows, the distinct recommended actions with their row counts, the disclaimer; still one page.
+- Results (real models, `data/demo_replay.csv`): hybrid 6 Attack / 4 Suspicious / 8 Normal; v1 only 6 Attack /
+  12 Normal, same labels and scores.
+- Tests: **209 passed** (API: hybrid export with status/family/action, status counts, old database
+  upgraded; frontend: status of a row, counts, table and filter, tape, families, SHAP items, finding,
+  mode, v1 only not claiming 0 suspicious). AppTest: hybrid response, contract-only (v1 fallback)
+  response and no re-readable file: 0 exceptions.
+- Screenshots (Edge headless, demo_replay.csv): hybrid dark and light, a Suspicious row, v1 only, the
+  "no model" error, the PDF. Fixed: the long Suspicious pill overflowing into the SHAP column; v1 only
+  showing "0 suspicious".
+- Not checked by a person in a browser: clicking Upload/Analyze, picking rows in the inspector and the
+  table filters by hand, the downloads, a real `v1_fallback` API (`D:\sentinelai-models` no longer has
+  `pipeline.joblib`, so that API had no model; the fallback display was checked with AppTest).
+
 ## Contract decisions (agreed with Person 1)
 
 - `docs/integration-contract.md` is the only reference. The "proposed v1" sections in
@@ -485,6 +521,6 @@ Person 1 built the pipeline with scikit-learn 1.5.2, xgboost 2.1.3 and joblib 1.
 ## Next step
 
 1. Agree with Person 1 on `requirements.txt`: `fpdf2==2.8.3` and `pyarrow==18.1.0` (prepared, not committed).
-2. Step 2: dashboard for the hybrid detector (3 statuses, families, SHAP, mode).
+2. Step 3: verification against `models/v2/demo_replay_expected.json`, error cases, response times.
 3. Agree with Person 1 on adding `trained_at` and `sha256` to `GET /health` (model card).
 4. Ask Person 1 for expected scores on `data/sample.csv` to do a real score parity check.

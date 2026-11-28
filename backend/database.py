@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS analyses (
     total      INTEGER NOT NULL,
     normal     INTEGER NOT NULL,
     attack     INTEGER NOT NULL,
-    model_sha256 TEXT
+    model_sha256 TEXT,
+    model_mode TEXT
 )
 """
 
@@ -38,6 +39,9 @@ CREATE TABLE IF NOT EXISTS predictions (
     label              TEXT    NOT NULL,
     attack_probability REAL    NOT NULL,
     risk_score         INTEGER NOT NULL,
+    status             TEXT,
+    attack_category    TEXT,
+    recommended_action TEXT,
     PRIMARY KEY (analysis_id, row)
 )
 """
@@ -55,14 +59,23 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+# Columns added after the first release, created on older databases at startup.
+_ADDED_COLUMNS = {
+    "analyses": ("model_sha256", "model_mode"),
+    "predictions": ("status", "attack_category", "recommended_action"),
+}
+
+
 def init_db() -> None:
-    """Create the tables if needed; add model_sha256 to a database made by an older version."""
+    """Create the tables if needed; add the newer columns to a database made by an older version."""
     with closing(_connect()) as conn, conn:  # close + commit
         conn.execute(_CREATE_ANALYSES)
         conn.execute(_CREATE_PREDICTIONS)
-        columns = {r["name"] for r in conn.execute("PRAGMA table_info(analyses)")}
-        if "model_sha256" not in columns:
-            conn.execute("ALTER TABLE analyses ADD COLUMN model_sha256 TEXT")
+        for table, names in _ADDED_COLUMNS.items():
+            existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+            for name in names:
+                if name not in existing:  # names come from the constant above, never from input
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} TEXT")
 
 
 def save_analysis(
@@ -74,20 +87,23 @@ def save_analysis(
     attack: int,
     predictions: list[dict] | None = None,
     model_sha256: str | None = None,
+    model_mode: str | None = None,
 ) -> int:
     """Store one analysis summary and its per-row results in one transaction; return its id."""
     init_db()
     created_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with closing(_connect()) as conn, conn:  # close + commit (or rollback on error)
         cursor = conn.execute(
-            "INSERT INTO analyses (created_at, filename, model, threshold, total, normal, attack, model_sha256) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (created_at, filename, model, threshold, total, normal, attack, model_sha256),
+            "INSERT INTO analyses (created_at, filename, model, threshold, total, normal, attack, model_sha256, model_mode) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (created_at, filename, model, threshold, total, normal, attack, model_sha256, model_mode),
         )
         analysis_id = int(cursor.lastrowid)
         conn.executemany(
-            "INSERT INTO predictions (analysis_id, row, label, attack_probability, risk_score) VALUES (?, ?, ?, ?, ?)",
-            [(analysis_id, p["row"], p["label"], float(p["attack_probability"]), int(p["risk_score"]))
+            "INSERT INTO predictions (analysis_id, row, label, attack_probability, risk_score, status, "
+            "attack_category, recommended_action) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(analysis_id, p["row"], p["label"], float(p["attack_probability"]), int(p["risk_score"]),
+              p.get("status"), p.get("attack_category"), p.get("recommended_action"))
              for p in predictions or []],
         )
         return analysis_id
@@ -116,7 +132,8 @@ def get_predictions(analysis_id: int) -> list[dict]:
     init_db()
     with closing(_connect()) as conn:
         rows = conn.execute(
-            "SELECT row, label, attack_probability, risk_score FROM predictions WHERE analysis_id = ? ORDER BY row",
+            "SELECT row, label, attack_probability, risk_score, status, attack_category, recommended_action "
+            "FROM predictions WHERE analysis_id = ? ORDER BY row",
             (analysis_id,),
         ).fetchall()
     return [dict(r) for r in rows]

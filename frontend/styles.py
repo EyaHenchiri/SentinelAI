@@ -25,6 +25,7 @@ _ICON_PATHS = {
     "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
     "file": '<path d="M14 3H6v18h12V7l-4-4z"/><path d="M14 3v4h4"/>',
     "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    "eye": '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 }
 
 
@@ -53,6 +54,7 @@ def css(mode: str) -> str:
   --rule: {p['rule']}; --control: {p['control']}; --text: {p['text']}; --muted: {p['muted']};
   --accent: {p['accent']}; --attack: {p['attack']}; --normal: {p['normal']}; --warning: {p['warning']};
   --attack-bg: {p['attack_bg']}; --normal-bg: {p['normal_bg']}; --warning-bg: {p['warning_bg']};
+  --suspicious: {p['suspicious']}; --suspicious-bg: {p['suspicious_bg']};
   --primary: {p['primary']}; --on-primary: {p['on_primary']}; --neutral: {p['neutral']};
   --sans: {t.FONT_SANS}; --mono: {t.FONT_MONO};
   --radius: {t.RADIUS}; --radius-control: {t.RADIUS_CONTROL}; --gap: {t.GAP}; --pad: {t.PAD};
@@ -116,6 +118,7 @@ code, pre, .num {{ font-family: var(--mono) !important; font-variant-numeric: ta
 .sx-kpi b small {{ font-size: 0.6em; color: var(--muted); margin-left: 3px; font-weight: 400; }}
 .sx-kpi.lead b {{ font-size: {t.FS_KPI_LEAD}px; }}
 .sx-kpi.bad b {{ color: var(--attack); }}
+.sx-kpi.review b {{ color: var(--suspicious); }}
 .sx-kpi em {{ display: block; font-style: normal; color: var(--muted); font-size: 12px; margin-top: 4px; }}
 .sx-kpi .na {{ font-family: var(--sans); font-size: 14px; color: var(--muted); font-weight: 400; }}
 
@@ -126,6 +129,7 @@ code, pre, .num {{ font-family: var(--mono) !important; font-variant-numeric: ta
 .sx-pill.normal {{ background: var(--normal-bg); color: var(--normal); }}
 .sx-pill.warning {{ background: var(--warning-bg); color: var(--warning); }}
 .sx-pill.neutral {{ background: var(--raised); color: var(--muted); }}
+.sx-pill.suspicious {{ background: var(--suspicious-bg); color: var(--suspicious); }}
 .sx-pill.big {{ font-size: 15px; padding: 8px 14px; gap: 7px; }}
 
 /* Bar lists (attack surface, recall by family): label, figure right, a thin bar under */
@@ -205,6 +209,7 @@ code, pre, .num {{ font-family: var(--mono) !important; font-variant-numeric: ta
 .sx-track {{ position: relative; height: 6px; margin-top: 8px; border-radius: 3px; background: var(--raised); }}
 .sx-fill {{ position: absolute; inset: 0 auto 0 0; border-radius: 3px; }}
 .sx-fill.attack {{ background: var(--attack); }} .sx-fill.normal {{ background: var(--normal); }}
+.sx-fill.suspicious {{ background: var(--suspicious); }}
 .sx-mark {{ position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--accent); }}
 .sx-scale {{ position: relative; height: 18px; margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--muted); }}
 .sx-scale span {{ position: absolute; transform: translateX(-50%); white-space: nowrap; top: 2px; }}
@@ -213,7 +218,7 @@ code, pre, .num {{ font-family: var(--mono) !important; font-variant-numeric: ta
 .sx-facts {{ display: flex; gap: 28px; }}
 .sx-fact span {{ display: block; color: var(--muted); font-size: 12px; }}
 .sx-fact b {{ display: block; font-family: var(--mono); font-weight: 500; font-size: 20px; margin-top: 2px; }}
-.sx-fact.warn b {{ color: var(--warning); }}
+.sx-fact.warn b {{ color: var(--accent); }}
 .sx-groups {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--surface);
   border: 1px solid var(--border); border-radius: var(--radius); margin-top: 12px; }}
 .sx-group {{ padding: 16px var(--pad); min-width: 0; }}
@@ -222,10 +227,31 @@ code, pre, .num {{ font-family: var(--mono) !important; font-variant-numeric: ta
 .sx-group h4 {{ font-size: 13px; font-weight: 500; color: var(--muted); margin: 0 0 6px; padding: 0; }}
 .stApp .sx-group .sx-kv dt {{ font-family: var(--mono); font-size: 12px; padding: 3px 0; }}
 .stApp .sx-group .sx-kv dd {{ font-size: 12px; padding: 3px 0; }}
-.sx-group .sx-kv dt.unusual, .sx-group .sx-kv dd.unusual {{ color: var(--warning); }}
-.sx-group .sx-kv dd.why {{ grid-column: 1 / -1; font-family: var(--sans); color: var(--warning); padding: 0 0 4px; }}
+.sx-group .sx-kv dt.unusual, .sx-group .sx-kv dd.unusual {{ color: var(--accent); }}
+.sx-group .sx-kv dd.why {{ grid-column: 1 / -1; font-family: var(--sans); color: var(--accent); padding: 0 0 4px; }}
 .sx-legend {{ display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; margin-top: 10px; }}
-.sx-legend b {{ color: var(--warning); font-weight: 600; }}
+.sx-legend b {{ color: var(--accent); font-weight: 600; }}
+
+/* Alert details: source, family, action, then SHAP as signed bars around a centre line */
+.sx-alert {{ display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.6fr); gap: 28px; }}
+.sx-alert .sx-kv {{ grid-template-columns: 130px minmax(0, 1fr); }}
+.sx-alert .sx-kv dd {{ font-family: var(--sans); text-align: left; }}
+.sx-alert h4 {{ font-size: 13px; font-weight: 500; color: var(--muted); margin: 0 0 8px; padding: 0; }}
+.sx-shap {{ display: flex; flex-direction: column; gap: 12px; }}
+.sx-shap-row {{ display: grid; grid-template-columns: minmax(0, 1fr) 70px; gap: 4px 12px; align-items: center; }}
+.sx-shap-name {{ font-family: var(--mono); font-size: 13px; color: var(--text); overflow-wrap: anywhere; }}
+.sx-shap-name small {{ color: var(--muted); margin-left: 6px; }}
+.sx-shap-val {{ font-family: var(--mono); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }}
+.sx-shap-val.up {{ color: var(--attack); }} .sx-shap-val.down {{ color: var(--normal); }}
+.sx-shap-track {{ grid-column: 1 / -1; position: relative; height: 8px; background: var(--raised); border-radius: 2px; }}
+.sx-shap-track::after {{ content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }}
+.sx-shap-bar {{ position: absolute; top: 0; bottom: 0; border-radius: 2px; }}
+.sx-shap-bar.up {{ left: 50%; background: var(--attack); }}
+.sx-shap-bar.down {{ right: 50%; background: var(--normal); }}
+.sx-shap-why {{ grid-column: 1 / -1; color: var(--muted); font-size: 13px; line-height: 1.45; }}
+.sx-shap-axis {{ display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }}
+.sx-shap-axis span:first-child {{ color: var(--normal); }} .sx-shap-axis span:last-child {{ color: var(--attack); }}
+.sx-title-row {{ display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }}
 
 /* Widgets */
 [data-testid="stFileUploaderDropzone"] {{ background: var(--raised); border: 1px dashed var(--control);
@@ -260,7 +286,7 @@ a:focus-visible, button:focus-visible, [role="radio"]:focus-visible, [role="opti
 @media (max-width: 900px) {{
   .sx-kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }}
   .sx-kpi:nth-child(odd) {{ border-left: none; }} .sx-kpi:nth-child(n+3) {{ border-top: 1px solid var(--border); }}
-  .sx-duo, .sx-groups, .sx-inspect {{ grid-template-columns: 1fr; }}
+  .sx-duo, .sx-groups, .sx-inspect, .sx-alert {{ grid-template-columns: 1fr; }}
   .sx-group:nth-child(even) {{ border-left: none; }} .sx-group + .sx-group {{ border-top: 1px solid var(--border); }}
   .sx-cols {{ grid-template-columns: 1fr !important; }} .sx-cols > div {{ padding: 0; }}
   .sx-cols > div + div {{ border-left: none; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }}
@@ -283,10 +309,10 @@ def html(markup: str) -> None:
 # --- components -------------------------------------------------------------------
 
 
-def title_row(title: str, sentence_html: str = "") -> str:
-    """The screen's h1 (a noun) and one sentence about the data. sentence_html must be escaped."""
+def title_row(title: str, sentence_html: str = "", pill_html: str = "") -> str:
+    """The screen's h1 (a noun), an optional status pill beside it, and one sentence about the data."""
     line = f"<p>{sentence_html}</p>" if sentence_html else ""
-    return f'<div class="sx-title"><h1>{escape(title)}</h1>{line}</div>'
+    return f'<div class="sx-title"><div class="sx-title-row"><h1>{escape(title)}</h1>{pill_html}</div>{line}</div>'
 
 
 def section(title: str, sentence: str = "", pill_html: str = "") -> str:
@@ -300,6 +326,20 @@ def pill(kind: str, text: str, icon_name: str | None = None, big: bool = False) 
     return f'<span class="sx-pill {kind}{" big" if big else ""}">{ico}{escape(text)}</span>'
 
 
+STATUS_PILL = {  # colour + text + icon for each status: never colour alone
+    "detected_attack": ("attack", "Attack", "alert"),
+    "suspicious_unknown": ("suspicious", "Suspicious unknown activity \u2013 needs review", "eye"),
+    "normal_activity": ("normal", "Normal", "check"),
+}
+
+
+def status_pill(status: str, big: bool = False, short: bool = False) -> str:
+    kind, text, icon_name = STATUS_PILL.get(status, STATUS_PILL["normal_activity"])
+    if short and status == "suspicious_unknown":
+        text = "Suspicious \u2013 needs review"
+    return pill(kind, text, icon_name, big)
+
+
 def label_pill(label: str, big: bool = False) -> str:
     """Attack / Normal as a pale pill with an icon: never colour alone."""
     if label == "Attack":
@@ -307,9 +347,12 @@ def label_pill(label: str, big: bool = False) -> str:
     return pill("normal", "Normal", "check", big)
 
 
-def kpi(label: str, value: str | None, unit: str = "", note: str = "", lead: bool = False, bad: bool = False) -> str:
-    """One cell of a KPI strip. value None -> 'Not computed yet' (never a made-up number)."""
-    cls = "sx-kpi" + (" lead" if lead else "") + (" bad" if bad else "")
+def kpi(label: str, value: str | None, unit: str = "", note: str = "", lead: bool = False, bad: bool = False,
+        review: bool = False) -> str:
+    """One cell of a KPI strip. value None -> 'Not computed yet' (never a made-up number).
+
+    bad colours the figure as Attack, review as Suspicious (amber)."""
+    cls = "sx-kpi" + (" lead" if lead else "") + (" bad" if bad else "") + (" review" if review else "")
     if value is None:
         figure = '<b class="na">Not computed yet</b>'
     else:
@@ -390,3 +433,27 @@ def logo_svg(mode: str) -> str:
         f'<text x="30" y="19.5" fill="{p["text"]}" font-family=\'"Public Sans", "Segoe UI", sans-serif\' font-size="16" '
         'font-weight="700" letter-spacing="-0.2">SentinelAI</text></svg>'
     )
+
+
+def shap_bars(items: list[dict]) -> str:
+    """Signed SHAP bars around a centre line: right (attack colour) pushes towards Attack, left (normal
+    colour) towards Normal. Width is |value| over the largest |value| of the row. Text says it too."""
+    if not items:
+        return ""
+    biggest = max(abs(i["value"]) for i in items) or 1.0
+    rows = ""
+    for i in items:
+        up = i["direction"] == "towards_attack"
+        side = "up" if up else "down"
+        width = 50 * abs(i["value"]) / biggest
+        shown = "" if i["feature_value"] is None else f"<small>= {escape(str(i['feature_value']))}</small>"
+        word = "towards Attack" if up else "towards Normal"
+        why = f'<div class="sx-shap-why">{escape(i["reason"])}</div>' if i["reason"] else ""
+        rows += (
+            f'<div class="sx-shap-row"><div class="sx-shap-name">{escape(i["feature"])}{shown}</div>'
+            f'<div class="sx-shap-val {side}">{i["value"]:+.2f}</div>'
+            f'<div class="sx-shap-track" role="img" aria-label="{escape(i["feature"])} pushes {word}">'
+            f'<div class="sx-shap-bar {side}" style="width:{width:.1f}%"></div></div>{why}</div>'
+        )
+    axis = '<div class="sx-shap-axis"><span>\u2190 towards Normal</span><span>towards Attack \u2192</span></div>'
+    return f'<div class="sx-shap">{axis}{rows}</div>'

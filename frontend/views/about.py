@@ -22,7 +22,7 @@ def render() -> None:
     limits = ui.bullet_list([
         "NSL-KDD is a historical research dataset. Real networks today look different.",
         "There is no live capture: only the CSV rows you upload are scored.",
-        "The Attack score is the model's raw output, not a calibrated probability.",
+        "The Detection score is the model's raw output, not a calibrated probability.",
         "The threshold was chosen on validation data, before the final test.",
         "The colour theme is shared by everyone using the same server (a Streamlit limit).",
         "Fonts: Public Sans and JetBrains Mono, SIL Open Font License, served locally.",

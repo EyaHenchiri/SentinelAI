@@ -13,6 +13,14 @@ import re
 import pandas as pd
 
 ATTACK, NORMAL = "Attack", "Normal"
+
+# The hybrid detector's three statuses. Without it (v1 fallback) a row's status follows its label.
+DETECTED, SUSPICIOUS, NORMAL_ACTIVITY = "detected_attack", "suspicious_unknown", "normal_activity"
+STATUS_SHORT = {DETECTED: "Attack", SUSPICIOUS: "Suspicious", NORMAL_ACTIVITY: "Normal"}
+SUSPICIOUS_TEXT = "Suspicious unknown activity \u2013 needs review"
+SOURCE_TEXT = {"xgboost": "XGBoost (v1 model)", "isolation_forest": "Isolation Forest (novelty)",
+               "both": "XGBoost and Isolation Forest"}
+MODE_TEXT = {"hybrid": "Hybrid", "v1_only": "v1 only", "v1_fallback": "v1 fallback"}
 IGNORED_COLUMNS = ("label", "difficulty")
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
@@ -74,15 +82,17 @@ def _aligned(predictions: list[dict], features: pd.DataFrame | None) -> bool:
 
 
 def build_results_table(predictions: list[dict], features: pd.DataFrame | None = None) -> pd.DataFrame:
-    """One line per connection: Row (from 1), Label, Attack score, Risk score, key features."""
+    """One line per connection: Row (from 1), Status, Detection score, Risk score, family, key features."""
     table = pd.DataFrame(
         {
             "Row": [p["row"] + 1 for p in predictions],
-            "Label": [p["label"] for p in predictions],  # the word itself: no colour-only cue
-            "Attack score": [float(p["attack_probability"]) for p in predictions],
+            "Status": [STATUS_SHORT[status_of(p)] for p in predictions],  # the word itself: no colour-only cue
+            "Detection score": [float(p["attack_probability"]) for p in predictions],
             "Risk score": [int(p["risk_score"]) for p in predictions],
         }
     )
+    if any(p.get("attack_category") for p in predictions):
+        table["Family"] = [p.get("attack_category") or "\u2014" for p in predictions]
     if _aligned(predictions, features):
         for col in ("protocol_type", "service", "flag"):
             if col in features.columns:
@@ -91,11 +101,11 @@ def build_results_table(predictions: list[dict], features: pd.DataFrame | None =
 
 
 def filter_and_sort(table: pd.DataFrame, label: str = "All", sort: str = "score") -> pd.DataFrame:
-    """label: "All" | "Attack" | "Normal". sort: "score" (highest first) or "row"."""
-    if label in (ATTACK, NORMAL):
-        table = table[table["Label"] == label]
+    """label: "All" | "Attack" | "Suspicious" | "Normal". sort: "score" (highest first) or "row"."""
+    if label in STATUS_SHORT.values():
+        table = table[table["Status"] == label]
     if sort == "score":
-        table = table.sort_values(["Attack score", "Row"], ascending=[False, True])
+        table = table.sort_values(["Detection score", "Row"], ascending=[False, True])
     else:
         table = table.sort_values("Row")
     return table.reset_index(drop=True)
@@ -298,7 +308,8 @@ def tape_points(predictions: list[dict], max_points: int = 1500) -> tuple[list[i
     """Rows (from 1), scores and labels for the connection tape, in file order.
 
     Above max_points rows, each bucket of consecutive rows keeps its highest-scoring row, so no
-    Attack row can disappear from the picture.
+    Attack row can disappear from the picture. The third list holds the status ("Attack",
+    "Suspicious", "Normal").
     """
     ordered = sorted(predictions, key=lambda p: p["row"])
     if len(ordered) > max_points:
@@ -306,18 +317,21 @@ def tape_points(predictions: list[dict], max_points: int = 1500) -> tuple[list[i
         ordered = [max(ordered[i : i + size], key=lambda p: p["attack_probability"])
                    for i in range(0, len(ordered), size)]
     return ([p["row"] + 1 for p in ordered], [float(p["attack_probability"]) for p in ordered],
-            [p["label"] for p in ordered])
+            [STATUS_SHORT[status_of(p)] for p in ordered])
 
 
-def scan_finding(kpis: dict, filename: str, threshold: float) -> str:
+def scan_finding(kpis: dict, filename: str, threshold: float, suspicious: int | None = None) -> str:
     """One plain sentence that answers the Scan screen's question."""
     total, attack = kpis["total"], kpis["attack"]
+    review = (f" {suspicious:,} more look unusual and need review." if suspicious else "")
     if total == 0:
         return f"{filename} has no rows to score."
     if attack == 0:
+        if suspicious:
+            return f"No connection in {filename} reached the {threshold:g} threshold.{review}"
         return f"No connection in {filename} reached the {threshold:g} threshold: all {total:,} look Normal."
     return (f"{attack:,} of {total:,} connections in {filename} scored at or above the {threshold:g} threshold "
-            f"({kpis['attack_pct']:.1f} %).")
+            f"({kpis['attack_pct']:.1f} %).{review}")
 
 
 # --- history (GET /history) -----------------------------------------------------------
@@ -378,3 +392,92 @@ def performance_finding(metrics: dict) -> str:
         return f"{model} has not been evaluated on the independent test set yet."
     return (f"On KDDTest+, the frozen {model} catches {fmt_pct(b['recall'])} of attacks "
             f"and flags {fmt_pct(b['false_positive_rate'], 2)} of normal connections by mistake.")
+
+
+
+# --- hybrid detector (statuses, families, SHAP, mode) ----------------------------------------
+
+
+def status_of(p: dict) -> str:
+    """The row's status. Rows without one (v1 fallback) follow the v1 label: never invented."""
+    status = p.get("status")
+    if status in STATUS_SHORT:
+        return status
+    return DETECTED if p.get("label") == ATTACK else NORMAL_ACTIVITY
+
+
+def has_statuses(predictions: list[dict]) -> bool:
+    """True when the hybrid detector answered (rows carry a status)."""
+    return any(p.get("status") in STATUS_SHORT for p in predictions)
+
+
+def novelty_checked(predictions: list[dict]) -> bool:
+    """True only when the novelty detector looked at the rows (hybrid mode). In v1 only mode the rows
+    have statuses but novelty_enabled is False, so "0 suspicious" would be a claim nobody checked."""
+    return has_statuses(predictions) and not any(p.get("novelty_enabled") is False for p in predictions)
+
+
+def status_counts(predictions: list[dict]) -> dict:
+    """Attack / Suspicious / Normal counts; they add up to total.
+
+    suspicious is None when the novelty detector did not run (v1 only, v1 fallback): unknown, not 0.
+    """
+    counts = {DETECTED: 0, SUSPICIOUS: 0, NORMAL_ACTIVITY: 0}
+    for p in predictions:
+        counts[status_of(p)] += 1
+    return {"attack": counts[DETECTED], "suspicious": counts[SUSPICIOUS] if novelty_checked(predictions) else None,
+            "normal": counts[NORMAL_ACTIVITY], "total": len(predictions)}
+
+
+def family_counts(predictions: list[dict]) -> list[tuple[str, int]]:
+    """Families among the detected attacks (DoS, Probe, R2L, U2R first), plus "Not identified".
+
+    Empty when no row carries a family (v1 fallback): the chart is then not shown.
+    """
+    attacks = [p for p in predictions if status_of(p) == DETECTED]
+    if not any(p.get("attack_category") for p in attacks):
+        return []
+    counts: dict[str, int] = {}
+    for p in attacks:
+        name = p.get("attack_category") or "Not identified"
+        counts[name] = counts.get(name, 0) + 1
+    known = [f for f in FAMILY_ORDER if f in counts]
+    others = sorted(f for f in counts if f not in FAMILY_ORDER and f != "Not identified")
+    tail = ["Not identified"] if "Not identified" in counts else []
+    return [(f, counts[f]) for f in known + others + tail]
+
+
+def shap_items(top_features: object, limit: int = 5) -> list[dict]:
+    """SHAP contributions ready to draw, largest first. Tolerates missing optional keys."""
+    if not isinstance(top_features, list):
+        return []
+    items = []
+    for f in top_features:
+        if not isinstance(f, dict) or not is_number(f.get("value")) or not f.get("feature"):
+            continue
+        value = float(f["value"])
+        direction = f.get("direction")
+        if direction not in ("towards_attack", "towards_normal"):
+            direction = "towards_attack" if value >= 0 else "towards_normal"
+        items.append({"feature": str(f["feature"]), "value": value, "direction": direction,
+                      "feature_value": f.get("feature_value"), "reason": f.get("reason") or ""})
+    return sorted(items, key=lambda i: -abs(i["value"]))[:limit]
+
+
+def source_text(source: object) -> str:
+    return SOURCE_TEXT.get(str(source), "\u2014") if source else "\u2014"
+
+
+def mode_info(health: dict | None) -> tuple[str, str, str | None]:
+    """(text, kind, reason) for the active model mode read from /health.
+
+    kind: ok | neutral | warn | bad. reason is /health's model_error (or None).
+    """
+    if not health:
+        return "Unknown", "neutral", None
+    error = health.get("model_error")
+    if not health.get("model_loaded"):
+        return "Not loaded", "bad", error
+    mode = health.get("model_mode")
+    kind = {"hybrid": "ok", "v1_only": "neutral", "v1_fallback": "warn"}.get(mode, "neutral")
+    return MODE_TEXT.get(mode, "v1"), kind, error

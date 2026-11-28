@@ -1,7 +1,7 @@
 """Plotly figures for the console, on the "sentinel-dark" / "sentinel-light" templates from theme.py.
 
 Owner: Person 2 (Full Stack). Chart rules (design review, Step 5B): one question per chart, colour on
-the data only (Attack in the attack colour, Normal in a neutral grey, the threshold in the accent),
+the data only (Attack red, Suspicious amber, Normal green, the threshold in the accent),
 3-5 faint horizontal gridlines, no axis lines, round ticks, no rotated labels, straight segments.
 """
 
@@ -30,15 +30,24 @@ def _legend(mode: str) -> dict:
                 font=dict(family=t.FONT_SANS, size=12, color=p["muted"]), itemwidth=30)
 
 
-def connection_tape(rows: list[int], scores: list[float], labels: list[str], threshold: float, mode: str) -> go.Figure:
-    """The file in row order: one bar per connection (or per bucket of rows), height = Attack score."""
+STATUS_SERIES = (("Normal", "normal"), ("Suspicious", "suspicious"), ("Attack", "attack"))  # (status, colour role)
+
+
+def connection_tape(rows: list[int], scores: list[float], statuses: list[str], threshold: float, mode: str) -> go.Figure:
+    """The file in row order: one bar per connection (or per bucket of rows), height = Detection score.
+
+    Colour by status: Attack (attack colour), Suspicious - needs review (amber), Normal (normal colour).
+    A status with no row gets no legend entry.
+    """
     p = t.palette(mode)
     fig = go.Figure()
-    for label, color in (("Normal", p["neutral"]), ("Attack", p["attack"])):
-        idx = [i for i, lab in enumerate(labels) if lab == label]
+    for status, role in STATUS_SERIES:
+        idx = [i for i, s in enumerate(statuses) if s == status]
+        if not idx:
+            continue
         fig.add_trace(go.Bar(
-            x=[rows[i] for i in idx], y=[scores[i] for i in idx], name=label, marker_color=color,
-            marker_line_width=0, hovertemplate="row %{x}<br>score %{y:.3f}<extra>" + label + "</extra>",
+            x=[rows[i] for i in idx], y=[scores[i] for i in idx], name=status, marker_color=p[role],
+            marker_line_width=0, hovertemplate="row %{x}<br>Detection score %{y:.3f}<extra>" + status + "</extra>",
         ))
     fig.add_hline(y=threshold, line=dict(color=p["accent"], width=1, dash="dash"))
     fig.add_annotation(x=1, xref="paper", xanchor="left", xshift=6, y=threshold, yanchor="middle", showarrow=False,
@@ -53,19 +62,20 @@ def connection_tape(rows: list[int], scores: list[float], labels: list[str], thr
     return fig
 
 
-def score_histogram(scores: list[float], threshold: float, mode: str) -> go.Figure:
-    """How the Attack scores are distributed; bins split at the threshold."""
+def score_histogram(scores: list[float], statuses: list[str], threshold: float, mode: str) -> go.Figure:
+    """How the Detection scores are distributed, one series per status (same colours as the tape)."""
     p = t.palette(mode)
     bins = dict(start=0.0, end=1.0, size=0.05)
     fig = go.Figure()
-    fig.add_trace(go.Histogram(x=[s for s in scores if s < threshold], xbins=bins, name="Normal",
-                               marker_color=p["neutral"], hovertemplate="score %{x}<br>%{y} rows<extra>Normal</extra>"))
-    fig.add_trace(go.Histogram(x=[s for s in scores if s >= threshold], xbins=bins, name="Attack",
-                               marker_color=p["attack"], hovertemplate="score %{x}<br>%{y} rows<extra>Attack</extra>"))
+    for status, role in STATUS_SERIES:
+        xs = [sc for sc, s in zip(scores, statuses) if s == status]
+        if xs:
+            fig.add_trace(go.Histogram(x=xs, xbins=bins, name=status, marker_color=p[role],
+                                       hovertemplate="Detection score %{x}<br>%{y} rows<extra>" + status + "</extra>"))
     fig.add_vline(x=threshold, line=dict(color=p["accent"], width=1, dash="dash"))
-    fig.update_layout(barmode="overlay", bargap=0.1, showlegend=False)  # same colours as the tape's legend
+    fig.update_layout(barmode="stack", bargap=0.1, showlegend=False)  # same colours as the tape's legend
     fig.update_xaxes(range=[0, 1], tickvals=[0, 0.5, 1], tickformat=".1f", ticklabelstandoff=6,
-                     title=dict(text="Attack score", standoff=6))
+                     title=dict(text="Detection score", standoff=6))
     counts = [0] * 20
     for sc in scores:
         counts[min(int(float(sc) / 0.05), 19)] += 1

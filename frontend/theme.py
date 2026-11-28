@@ -30,6 +30,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "attack": "#ef6b81",
         "normal": "#4fb38f",
         "warning": "#d9a441",
+        "suspicious": "#e0a93b",  # amber: "needs review", never shown as an attack
         "neutral": "#6e7076",
         "grid": "#2b2b2e",
         "primary": "#f2f2f3",  # inverted: light fill, dark label
@@ -37,6 +38,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "attack_bg": "#2c1a20",
         "normal_bg": "#1b2828",
         "warning_bg": "#2a2416",
+        "suspicious_bg": "#2e2513",
         "heat_low": "#1d1c21",
         "heat_high": "#0e6e85",
     },
@@ -53,6 +55,7 @@ PALETTES: dict[str, dict[str, str]] = {
         "attack": "#c4242a",
         "normal": "#247b50",
         "warning": "#92400e",
+        "suspicious": "#9a5b00",  # amber, 5.4:1 on white
         "neutral": "#a3a7ae",
         "grid": "#e8e9ec",
         "primary": "#1d1f20",  # near-black fill, white label
@@ -60,13 +63,14 @@ PALETTES: dict[str, dict[str, str]] = {
         "attack_bg": "#ffedea",
         "normal_bg": "#dcfae5",
         "warning_bg": "#fffbeb",
+        "suspicious_bg": "#fff4dc",
         "heat_low": "#f1f5f7",
         "heat_high": "#7cc4d6",
     },
 }
 
 # Text roles checked for 4.5:1 against these backgrounds (tests/test_frontend.py).
-TEXT_ROLES = ("text", "muted", "accent", "attack", "normal", "warning")
+TEXT_ROLES = ("text", "muted", "accent", "attack", "normal", "warning", "suspicious")
 BACKGROUND_ROLES = ("ground", "surface", "raised")
 
 
