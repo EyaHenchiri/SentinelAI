@@ -1,0 +1,19 @@
+{
+  "status": "candidate - v1 remains the production detector",
+  "iforest_file": "novelty_iforest.joblib",
+  "iforest_sha256": "dc0307d960417debf07ed7826ff6a51eab846af803b105914ac392b8572f64ed",
+  "reference_v1_sha256": "31e336d9976833bbf43be5d428ab5cdee9f8d49f2b695dfab250a44615b527bf",
+  "xgb_threshold": 0.4,
+  "novelty_threshold": 0.554485856940226,
+  "novelty_rule": "Suspicious if novelty_score > novelty_threshold",
+  "novelty_score": "-IsolationForest.score_samples(x); higher = more unusual",
+  "budget": 0.01,
+  "fitted_on": "53874 normal rows of the train split",
+  "fit_seconds": 0.7,
+  "statuses": {
+    "0": "Normal Activity",
+    "1": "Detected Attack",
+    "2": "Suspicious Unknown Activity - Requires Manual Review"
+  },
+  "developed_after_observing_v1_test_results": true
+}
