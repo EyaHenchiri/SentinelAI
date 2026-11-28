@@ -4,6 +4,7 @@ Owner: Person 2 (Full Stack).
 Run: uvicorn backend.main:app --reload
 """
 
+import json
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -18,6 +19,8 @@ APP_VERSION = "0.1.0"
 MODEL_NOT_LOADED = (
     "Model not loaded: place pipeline.joblib, config.json and schema.json in models/ and restart the API."
 )
+METRICS_MISSING = "Metrics not available: metrics.json is missing from the models folder (run python -m ml.evaluate)."
+METRICS_UNREADABLE = "Metrics not available: metrics.json could not be read as a JSON object."
 
 logger = logging.getLogger("uvicorn.error")  # shows in the uvicorn console
 
@@ -77,7 +80,29 @@ def predict(file: UploadFile = File(...)) -> PredictResponse:
     )
 
 
-# TODO(Person 2): GET  /metrics
+def _reject_constant(name: str) -> None:
+    raise ValueError(f"non-standard JSON value {name}")
+
+
+@app.get("/metrics")
+def metrics() -> dict:
+    """Contents of MODELS_DIR/metrics.json, as written by ml/evaluate.py (read on every call).
+
+    503 if the file is missing, unreadable, not valid JSON (NaN/Infinity included) or not an object.
+    """
+    path = prediction.models_dir() / "metrics.json"
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail=METRICS_MISSING)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_constant)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        logger.warning("Could not read %s: %s", path, exc)
+        raise HTTPException(status_code=503, detail=METRICS_UNREADABLE) from None
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=503, detail=METRICS_UNREADABLE)
+    return data
+
+
 # TODO(Person 2): GET  /models
 # TODO(Person 2): GET  /history
 # TODO(Person 2): GET  /export/{id}

@@ -7,6 +7,7 @@ Row numbers: the API uses 0-based `row`; everything shown to people starts at 1.
 from __future__ import annotations
 
 import io
+import math
 import re
 
 import pandas as pd
@@ -134,6 +135,145 @@ def group_features(row: dict) -> dict[str, list[tuple[str, object]]]:
     if other:
         groups["Other"] = other
     return groups
+
+
+def normal_baseline(predictions: list[dict], features: pd.DataFrame | None, exclude_row: int) -> pd.DataFrame:
+    """Uploaded features of the rows classified Normal, without the inspected row."""
+    if not _aligned(predictions, features):
+        return pd.DataFrame()
+    rows = [p["row"] for p in predictions if p["label"] == NORMAL and p["row"] != exclude_row]
+    return features.loc[rows]
+
+
+def unusual_features(row: dict, baseline: pd.DataFrame, min_rows: int = 5) -> dict[str, str]:
+    """Features of one connection that differ from the Normal rows of the same file.
+
+    Numbers: outside median +/- 3 robust deviations (1.4826 x MAD), or simply != median when
+    the Normal rows all share one value. Text: a value no Normal row has. This is a data
+    comparison for the reader, not a model explanation. Returns {feature: reason}.
+    """
+    if len(baseline) < min_rows:
+        return {}
+    flags: dict[str, str] = {}
+    for name, value in row.items():
+        if name not in baseline.columns:
+            continue
+        col = baseline[name]
+        if pd.api.types.is_numeric_dtype(col) and not pd.api.types.is_bool_dtype(col):
+            try:
+                x = float(value)
+            except (TypeError, ValueError):
+                continue
+            med = float(col.median())
+            spread = 1.4826 * float((col - med).abs().median())
+            if (spread == 0 and x != med) or (spread > 0 and abs(x - med) > 3 * spread):
+                flags[name] = f"Normal median {med:g}"
+        elif str(value) not in set(col.astype(str)):
+            flags[name] = "not seen in Normal rows"
+    return flags
+
+
+# --- AI performance (GET /metrics) ---------------------------------------------
+
+NOT_COMPUTED = "Not computed yet"
+MODEL_NAMES = {"logistic_regression": "Logistic Regression", "random_forest": "Random Forest", "xgboost": "XGBoost"}
+FAMILY_ORDER = ("DoS", "Probe", "R2L", "U2R")
+METRIC_KEYS = ("accuracy", "precision", "recall", "f1", "false_positive_rate")
+
+
+def is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def fmt_pct(value: object, digits: int = 1) -> str:
+    """0.7991 -> '79.9 %'. null or anything not a number -> 'Not computed yet' (never a made-up value)."""
+    return f"{value * 100:.{digits}f} %" if is_number(value) else NOT_COMPUTED
+
+
+def fmt_count(value: object) -> str:
+    return f"{int(value):,}" if is_number(value) else NOT_COMPUTED
+
+
+def model_display_name(name: object) -> str:
+    return MODEL_NAMES.get(str(name), str(name))
+
+
+def short_sha(sha: object) -> str | None:
+    """'31e336d9...527bf' for display; None if not a 64-char hex string."""
+    s = str(sha or "")
+    if len(s) != 64 or any(c not in "0123456789abcdef" for c in s.lower()):
+        return None
+    return f"{s[:8]}…{s[-5:]}"
+
+
+def validation_comparison(metrics: dict) -> list[dict]:
+    """Candidate models on the validation split (the selection data), selected model flagged."""
+    selected = metrics.get("selected_model")
+    rows = []
+    for item in metrics.get("comparison") or []:
+        if not isinstance(item, dict) or item.get("split") != "validation":
+            continue
+        rows.append({
+            "model": item.get("model"),
+            "name": model_display_name(item.get("model")),
+            "threshold": item.get("threshold"),
+            "f1": item.get("f1"),
+            "recall": item.get("recall"),
+            "false_positive_rate": item.get("false_positive_rate"),
+            "selected": item.get("model") == selected,
+        })
+    return rows
+
+
+def binary_metrics(metrics: dict) -> dict:
+    """Final test metrics; missing keys come back as None."""
+    binary = metrics.get("binary") or {}
+    out = {k: binary.get(k) for k in METRIC_KEYS}
+    out["sample_count"] = binary.get("sample_count")
+    return out
+
+
+def confusion_cells(metrics: dict) -> dict[str, int] | None:
+    """{'tn','fp','fn','tp'} as ints, or None if any cell is missing/null."""
+    cm = (metrics.get("binary") or {}).get("confusion_matrix") or {}
+    cells = {k: cm.get(k) for k in ("tn", "fp", "fn", "tp")}
+    if not all(is_number(v) for v in cells.values()):
+        return None
+    return {k: int(v) for k, v in cells.items()}
+
+
+def family_recall(metrics: dict) -> list[dict]:
+    """Detection recall per attack family (DoS, Probe, R2L, U2R first). Empty if absent."""
+    fam = (metrics.get("binary") or {}).get("family_recall") or metrics.get("family_recall") or {}
+    if not isinstance(fam, dict):
+        return []
+    names = [f for f in FAMILY_ORDER if f in fam] + [f for f in fam if f not in FAMILY_ORDER]
+    out = []
+    for name in names:
+        item = fam[name] if isinstance(fam[name], dict) else {"recall": fam[name]}
+        out.append({"family": name, "recall": item.get("recall"), "support": item.get("support")})
+    return out
+
+
+def model_mismatch(metrics: dict, last_response: dict | None) -> str | None:
+    """Warn when the last scan used another model/threshold than the one these metrics describe."""
+    if not last_response:
+        return None
+    m_model, m_thr = metrics.get("selected_model"), metrics.get("threshold")
+    r_model, r_thr = last_response.get("model"), last_response.get("threshold")
+    if m_model is not None and r_model is not None and m_model != r_model:
+        return f"The last scan used model {r_model}, but these metrics describe {m_model}."
+    if is_number(m_thr) and is_number(r_thr) and abs(float(m_thr) - float(r_thr)) > 1e-9:
+        return f"The last scan used threshold {r_thr:g}, but these metrics were computed at {m_thr:g}."
+    return None
+
+
+def gauge_band(pct: float, bands: list[tuple[float, str, str]]) -> tuple[float, str, str]:
+    """First band whose upper bound is above pct (the last band catches everything else)."""
+    for band in bands:
+        if pct < band[0]:
+            return band
+    return bands[-1]
 
 
 # --- errors -------------------------------------------------------------------

@@ -19,43 +19,48 @@ SAMPLE_PATH = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "samp
 
 
 def render() -> None:
-    ui.html(ui.section(
-        "Scan network connections",
-        "Upload connection records in NSL-KDD format. Each row is classified Normal or Attack by the trained model.",
-    ))
-    _upload_panel()
-    _error_panel(st.session_state.get("scan_error"))
+    with ui.section_container(0):
+        ui.html(ui.section(
+            "", "Scan", "Scan network connections",
+            "Upload connection records in NSL-KDD format. The model classifies each row Normal or Attack.",
+            first=True,
+        ))
+        _upload_panel()
+        _error_panel(st.session_state.get("scan_error"))
 
     scan = st.session_state.get("scan")
     if scan:
         _results(scan)
     elif not st.session_state.get("scan_error"):
-        ui.html(ui.empty_state(
-            "No scan yet",
-            "Choose a CSV file above and press Analyze. Results, charts and the connection inspector appear here.",
-        ))
+        with ui.section_container(1):
+            ui.html(ui.empty_state(
+                "No scan yet",
+                "Choose a CSV file above and press Analyze. The threat level, charts and the connection "
+                "inspector appear here.",
+            ))
 
 
 # --- upload -----------------------------------------------------------------------
 
 
 def _upload_panel() -> None:
-    left, right = st.columns([3, 2], gap="large")
-    with left:
-        uploaded = st.file_uploader("Connection records (CSV)", type=["csv"])
-        clicked = st.button("Analyze", type="primary", icon=":material/radar:", disabled=uploaded is None)
-    with right:
-        ui.html(ui.notice(
-            "info", "file", "Expected format",
-            "<p>A header row with the 41 NSL-KDD feature names, in any order. "
-            "<code>label</code> and <code>difficulty</code> columns are allowed and ignored. "
-            "Default API limits: 10 MB and 50,000 rows.</p>",
-        ))
-        if SAMPLE_PATH.is_file():
-            st.download_button(
-                "Download sample CSV", data=SAMPLE_PATH.read_bytes(), file_name="sentinelai_sample.csv",
-                mime="text/csv", icon=":material/download:",
+    with st.container(key="sx-upload"):
+        left, right = st.columns([3, 1], gap="medium", vertical_alignment="center")
+        with left:
+            uploaded = st.file_uploader("Connection records (CSV)", type=["csv"], label_visibility="collapsed")
+            ui.html(
+                '<p class="sx-format"><b>Expected format.</b> A header row with the 41 NSL-KDD feature names, '
+                "any order. <code>label</code> and <code>difficulty</code> are ignored. Max 10 MB, 50,000 rows.</p>"
             )
+        with right:
+            clicked = st.button("Analyze", type="primary", icon=":material/radar:", disabled=uploaded is None,
+                                use_container_width=True)
+            if SAMPLE_PATH.is_file():
+                st.download_button(
+                    "Sample CSV", data=SAMPLE_PATH.read_bytes(), file_name="sentinelai_sample.csv",
+                    mime="text/csv", icon=":material/download:", use_container_width=True,
+                    help="Download a 20-row demo file to try the scanner.",
+                )
     if clicked and uploaded is not None:
         _analyze(uploaded.name, uploaded.getvalue())
 
@@ -113,50 +118,57 @@ def _results(scan: dict) -> None:
     predictions, threshold = resp["predictions"], float(resp["threshold"])
     kpis = utils.compute_kpis(resp["summary"])
 
-    head, export = st.columns([5, 2], vertical_alignment="bottom")
-    with head:
-        ui.html(ui.section(
-            f"Results for {scan['filename']}",
-            f"Analysis {resp['analysis_id']}, model {resp['model']}, threshold {threshold:g}.",
-        ))
-    with export:
-        st.download_button(
-            "Export results (CSV)", data=utils.export_results_csv(predictions, features),
-            file_name=f"sentinelai_analysis_{resp['analysis_id']}.csv", mime="text/csv",
-            icon=":material/download:", use_container_width=True,
-        )
+    with ui.section_container(1):
+        head, export = st.columns([4, 1], vertical_alignment="bottom")
+        with head:
+            ui.html(ui.section(
+                "01", "Overview", f"Results for {scan['filename']}",
+                f"Analysis {resp['analysis_id']}, model {resp['model']}, threshold {threshold:g}.",
+            ))
+        with export:
+            st.download_button(
+                "Export CSV", data=utils.export_results_csv(predictions, features),
+                file_name=f"sentinelai_analysis_{resp['analysis_id']}.csv", mime="text/csv",
+                icon=":material/download:", use_container_width=True, help="All rows with label, score and features.",
+            )
+        _overview(kpis)
 
-    gauge_col, kpi_col = st.columns([2, 3], gap="medium")
-    with gauge_col:
-        st.plotly_chart(charts.threat_gauge(kpis["attack_pct"]), use_container_width=True,
-                        theme=None, config=t.PLOTLY_CONFIG)
-        st.caption("Share of rows the model classified Attack. It is not a severity measure.")
-    with kpi_col:
-        ui.html(ui.kpi_grid([
-            ui.kpi_card("total", "list", "Total connections", f"{kpis['total']:,}", "rows analyzed"),
-            ui.kpi_card("normal", "shield_check", "Normal", f"{kpis['normal']:,}", "below the threshold"),
-            ui.kpi_card("attack", "alert", "Attack", f"{kpis['attack']:,}", "at or above the threshold",
-                        glow=kpis["attack"] > 0),
-            ui.kpi_card("pct", "percent", "Attack share", f"{kpis['attack_pct']:.1f} %", "of all rows"),
-        ]))
+    with ui.section_container(2):
+        ui.html(ui.section("02", "Distribution", "How the scores split",
+                           "Each row gets an Attack score. At or above the threshold it is labeled Attack."))
+        donut_col, hist_col = st.columns([2, 3], gap="medium")
+        with donut_col:
+            st.plotly_chart(charts.label_donut(kpis["normal"], kpis["attack"]), use_container_width=True,
+                            theme=None, config=t.PLOTLY_CONFIG)
+        with hist_col:
+            scores = [p["attack_probability"] for p in predictions]
+            st.plotly_chart(charts.score_histogram(scores, threshold), use_container_width=True,
+                            theme=None, config=t.PLOTLY_CONFIG)
 
-    donut_col, hist_col = st.columns([2, 3], gap="medium")
-    with donut_col:
-        st.plotly_chart(charts.label_donut(kpis["normal"], kpis["attack"]), use_container_width=True,
-                        theme=None, config=t.PLOTLY_CONFIG)
-    with hist_col:
-        scores = [p["attack_probability"] for p in predictions]
-        st.plotly_chart(charts.score_histogram(scores, threshold), use_container_width=True,
-                        theme=None, config=t.PLOTLY_CONFIG)
+    with ui.section_container(3):
+        _attack_surface(predictions, features)
+    with ui.section_container(4):
+        _results_table(predictions, features)
+    with ui.section_container(5):
+        _inspector(predictions, features, threshold)
 
-    _attack_surface(predictions, features)
-    _results_table(predictions, features)
-    _inspector(predictions, features)
+
+def _overview(kpis: dict) -> None:
+    _, band_label, band_color = utils.gauge_band(kpis["attack_pct"], t.GAUGE_BANDS)
+    tiles = [
+        ui.kpi_tile("total", "list", "Total connections", kpis["total"], "rows analyzed"),
+        ui.kpi_tile("normal", "shield_check", "Normal", kpis["normal"], "score below the threshold"),
+        ui.kpi_tile("attack", "alert", "Attack", kpis["attack"], "score at or above the threshold",
+                    glow=kpis["attack"] > 0),
+        ui.kpi_tile("pct", "percent", "Attack share", kpis["attack_pct"], "of all rows", decimals=1, unit="%"),
+    ]
+    with st.container(key="sx-overview"):
+        ui.animated_block(ui.overview_grid(ui.gauge_tile(kpis["attack_pct"], band_label, band_color), tiles), 330)
 
 
 def _attack_surface(predictions: list[dict], features) -> None:
     ui.html(ui.section(
-        "Attack surface",
+        "03", "Attack surface", "Where the Attack rows come from",
         "Most frequent protocols, services and connection flags among the rows classified Attack, read from your file.",
     ))
     if features is None:
@@ -166,16 +178,18 @@ def _attack_surface(predictions: list[dict], features) -> None:
         ui.html(ui.notice("info", "shield_check", "No connection classified Attack",
                           "<p>There is nothing to break down for this file.</p>"))
         return
-    cols = st.columns(3, gap="medium")
-    for col, (name, title) in zip(cols, [("protocol_type", "Protocol"), ("service", "Service"), ("flag", "Flag")]):
-        data = utils.attack_surface(predictions, features, name)
+    specs = [("protocol_type", "Protocol"), ("service", "Service"), ("flag", "Flag")]
+    tables = [utils.attack_surface(predictions, features, name) for name, _ in specs]
+    rows = max(len(d) for d in tables)  # same height for the three cards
+    for col, (_, title), data in zip(st.columns(3, gap="medium"), specs, tables):
         with col:
-            st.plotly_chart(charts.surface_bars(data["value"].tolist(), data["count"].tolist(), title),
+            st.plotly_chart(charts.surface_bars(data["value"].tolist(), data["count"].tolist(), title, rows),
                             use_container_width=True, theme=None, config=t.PLOTLY_CONFIG)
 
 
 def _results_table(predictions: list[dict], features) -> None:
-    ui.html(ui.section("Connections", "Every row of your file with its label and Attack score. Rows are counted from 1."))
+    ui.html(ui.section("04", "Connections", "Every scored row",
+                       "Each row of your file with its label and Attack score. Rows are counted from 1."))
     f_col, s_col = st.columns(2)
     with f_col:
         label = st.segmented_control("Show", ["All", "Attack", "Normal"], default="All", key="table_filter") or "All"
@@ -199,8 +213,9 @@ def _results_table(predictions: list[dict], features) -> None:
     st.caption(f"{len(table)} of {len(predictions)} rows shown.")
 
 
-def _inspector(predictions: list[dict], features) -> None:
-    ui.html(ui.section("Connection inspector", "Pick a row to see its label, its score and the 41 features the model received."))
+def _inspector(predictions: list[dict], features, threshold: float) -> None:
+    ui.html(ui.section("05", "Inspector", "Connection inspector",
+                       "Pick a row to see its label, its score and the 41 features the model received."))
     by_row = {p["row"]: p for p in predictions}
     default = max(predictions, key=lambda p: p["attack_probability"])["row"]
     rows = list(by_row)
@@ -209,19 +224,55 @@ def _inspector(predictions: list[dict], features) -> None:
         format_func=lambda r: f"Row {r + 1}: {by_row[r]['label']}, score {by_row[r]['attack_probability']:.3f}",
     )
     p = by_row[choice]
-    head = (
-        '<div class="sx-inspect-head">'
-        f"{ui.badge(p['label'])}"
-        f'<div class="sx-metric"><small>Attack score</small>{p["attack_probability"]:.6f}</div>'
-        f'<div class="sx-metric"><small>Risk score</small>{p["risk_score"]}</div>'
-        f'<div class="sx-metric"><small>Row</small>{choice + 1}</div></div>'
-    )
-    groups_html = ""
+
+    flags: dict[str, str] = {}
+    baseline_size = 0
+    row_values = None
     if features is not None and choice in features.index:
-        groups = utils.group_features(features.loc[choice].to_dict())
-        for name, items in groups.items():
-            kv = "".join(f"<dt>{escape(str(k))}</dt><dd>{escape(str(v))}</dd>" for k, v in items)
-            groups_html += f'<div class="sx-card sx-group"><h5>{escape(name)}</h5><dl class="sx-kv">{kv}</dl></div>'
-        groups_html = f'<div class="sx-groups">{groups_html}</div>'
-    ui.html(f'<div class="sx-card">{head}</div>{groups_html}')
-    st.caption("Raw values from your file. Per-feature explanations (SHAP) are not available yet, so no reason is shown.")
+        row_values = features.loc[choice].to_dict()
+        baseline = utils.normal_baseline(predictions, features, choice)
+        baseline_size = len(baseline)
+        flags = utils.unusual_features(row_values, baseline)
+
+    ui.html(_inspect_head(p, threshold, choice, flags, row_values is not None))
+
+    if row_values is not None:
+        cards = ""
+        for name, items in utils.group_features(row_values).items():
+            kv = ""
+            for k, v in items:
+                if k in flags:
+                    kv += (f'<dt class="unusual">{escape(str(k))}</dt><dd class="unusual">▲ {escape(str(v))}'
+                           f'</dd><dd class="why">{escape(flags[k])}</dd>')
+                else:
+                    kv += f"<dt>{escape(str(k))}</dt><dd>{escape(str(v))}</dd>"
+            cards += f'<div class="sx-card sx-group"><h5>{escape(name)}</h5><dl class="sx-kv">{kv}</dl></div>'
+        ui.html(f'<div class="sx-groups">{cards}</div>')
+        if baseline_size >= 5:
+            note = ("<b>▲ Amber</b> marks values far from the Normal rows of this file. "
+                    "Compared with Normal rows in this file — not a model explanation.")
+        else:
+            note = (f"Only {baseline_size} other Normal rows in this file, too few to highlight unusual values "
+                    "(5 needed).")
+        ui.html(f'<div class="sx-legend">{ui.icon("activity", 14)}<span>{note}</span></div>')
+    st.caption("Raw values from your file. Per-feature model explanations (SHAP) are not available yet.")
+
+
+def _inspect_head(p: dict, threshold: float, choice: int, flags: dict, has_features: bool) -> str:
+    score = float(p["attack_probability"])
+    kind = "attack" if p["label"] == "Attack" else "normal"
+    th = max(0.0, min(1.0, threshold)) * 100
+    scorebar = (
+        '<div class="sx-scorebar"><div class="sx-scorebar-top"><span>Attack score</span>'
+        f"<b>{score:.4f}</b></div>"
+        f'<div class="sx-track"><div class="sx-fill {kind}" style="width:{score * 100:.2f}%"></div>'
+        f'<div class="sx-mark" style="left:calc({th:.2f}% - 1px)" title="threshold {threshold:g}"></div></div>'
+        f'<div class="sx-scale"><span style="left:0">0</span><span class="th" style="left:{th:.2f}%">threshold {threshold:g}</span>'
+        '<span style="left:100%">1</span></div></div>'
+    )
+    differ = (f'<div class="sx-fact amber"><small>Unusual values</small>{len(flags)}</div>' if has_features else "")
+    facts = (
+        f'<div class="sx-facts"><div class="sx-fact"><small>Row</small>{choice + 1}</div>'
+        f'<div class="sx-fact"><small>Risk score</small>{int(p["risk_score"])}</div>{differ}</div>'
+    )
+    return f'<div class="sx-card sx-inspect {kind}">{ui.badge(p["label"], big=True)}{scorebar}{facts}</div>'

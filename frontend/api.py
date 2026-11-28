@@ -30,16 +30,23 @@ class ApiResult:
     status: int | None = None
 
 
-def get_health() -> ApiResult:
+def _get(path: str) -> ApiResult:
     try:
-        resp = requests.get(f"{api_url()}/health", timeout=HEALTH_TIMEOUT)
+        resp = requests.get(f"{api_url()}{path}", timeout=HEALTH_TIMEOUT)
     except requests.Timeout:
         return ApiResult("timeout")
     except requests.RequestException:
         return ApiResult("offline")
-    if resp.status_code != 200:
-        return ApiResult("error", status=resp.status_code, detail=_detail(resp))
-    return ApiResult("ok", data=resp.json(), status=200)
+    return classify_response(resp.status_code, resp)
+
+
+def get_health() -> ApiResult:
+    return _get("/health")
+
+
+def get_metrics() -> ApiResult:
+    """GET /metrics. kind "no_model" here means 503: metrics.json missing or unreadable."""
+    return _get("/metrics")
 
 
 def post_predict(filename: str, raw_bytes: bytes) -> ApiResult:

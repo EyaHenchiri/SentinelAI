@@ -246,3 +246,49 @@ def test_real_joblib_bundle_is_loaded_at_startup(tmp_path, monkeypatch):
         body = c.post("/predict", files={"file": ("s.csv", SAMPLE_BYTES)}).json()
     assert body["summary"]["total"] == N_ROWS
     assert all(p["attack_probability"] == 0.5 for p in body["predictions"])  # prior of y
+
+
+# --- GET /metrics -------------------------------------------------------------------
+# FAKE metrics written to a temp folder: the numbers below are test values, not results.
+
+FAKE_METRICS = {
+    "evaluated_on": "KDDTest+",
+    "selected_model": "FAKE-model",
+    "binary": {"accuracy": 0.5, "precision": None, "recall": 0.25, "f1": None, "false_positive_rate": 0.1,
+               "confusion_matrix": {"tn": 1, "fp": 2, "fn": 3, "tp": 4}},
+    "comparison": [{"model": "FAKE-model", "split": "validation", "f1": None, "recall": None,
+                    "false_positive_rate": None}],
+}
+
+
+def test_metrics_returns_file_contents_unchanged(tmp_path, monkeypatch):
+    (tmp_path / "metrics.json").write_text(json.dumps(FAKE_METRICS), encoding="utf-8")
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path))
+    resp = client.get("/metrics")
+    assert resp.status_code == 200
+    assert resp.json() == FAKE_METRICS  # nulls stay null
+
+
+def test_metrics_missing_file_returns_503(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path))
+    resp = client.get("/metrics")
+    assert resp.status_code == 503
+    assert "metrics.json is missing" in resp.json()["detail"]
+
+
+@pytest.mark.parametrize("content", ["{not json", '{"f1": NaN}', "[1, 2]", ""])
+def test_metrics_unreadable_file_returns_503(tmp_path, monkeypatch, content):
+    (tmp_path / "metrics.json").write_text(content, encoding="utf-8")
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path))
+    resp = client.get("/metrics")
+    assert resp.status_code == 503
+    assert "could not be read" in resp.json()["detail"]
+
+
+def test_metrics_is_read_again_after_the_file_changes(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path))
+    path = tmp_path / "metrics.json"
+    path.write_text(json.dumps({"selected_model": "FAKE-a"}), encoding="utf-8")
+    assert client.get("/metrics").json()["selected_model"] == "FAKE-a"
+    path.write_text(json.dumps({"selected_model": "FAKE-b"}), encoding="utf-8")
+    assert client.get("/metrics").json()["selected_model"] == "FAKE-b"

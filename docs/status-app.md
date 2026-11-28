@@ -5,7 +5,7 @@
 | Date | 2026-11-28 |
 | Branch | `feature/fullstack` (created from `origin/main`) |
 | Base commit | `3178bf4` Add SentinelAI project skeleton (status first committed in `68300ad`) |
-| Stage | Step 4: SOC dashboard done; real pipeline verified locally (outside the repo) |
+| Stage | Step 5A: `GET /metrics`, AI Performance page, premium redesign |
 
 ## What exists (scaffold from `3178bf4`)
 
@@ -217,6 +217,87 @@ install will hit the same crash until this is done.
 Known Streamlit 1.41 behavior: opening a sub-page URL directly (e.g. `/about`) shows a
 "Page not found" dialog, while the page itself renders behind it.
 
+## Step 5A: `GET /metrics`, AI Performance page, premium redesign
+
+### Real `metrics.json` vs contract (section 1)
+
+Read with `git show origin/feature/ai-ml:models/metrics.json` (commit `6c00ff4`), copied to
+`D:\sentinelai-models\metrics.json` (outside Git, SHA-256 `45841f98c9995d1fee461bc269a5f171c965b90ee8134802d8be0739b73279a7`). Every key of the
+contract is present with real values (no null). Differences, all **additive**:
+
+| Real file | Contract | How the app reads it |
+|---|---|---|
+| `binary.family_recall` = `{family: {recall, support}}` | absent | Bars on the AI Performance page (also accepts a top-level `family_recall`) |
+| `comparison[]` has `split: "test"` rows too, plus `threshold`, `accuracy`, `precision` | validation rows only | The selection table keeps `split == "validation"` only |
+| `threshold`, `binary.threshold`, `binary.sample_count` | absent | Shown in the test section and the model card |
+| `kddtest_21` (harder subset) | absent | Not shown yet |
+| `note`, `evaluated_at`, `test_file_sha256`, `pipeline_sha256` | absent | `note` and date in Methodology; `pipeline_sha256` in the model card |
+
+The contract is **not** changed. Person 1 already lists these extra fields in `docs/status-ml.md`.
+
+### `GET /metrics` (`backend/main.py`)
+
+- Returns `MODELS_DIR/metrics.json` unchanged, read on every call (a new evaluation shows without restart).
+- `503 {"detail": ...}` if the file is missing, unreadable, not valid JSON (NaN/Infinity rejected,
+  they are not valid JSON) or not a JSON object.
+- Tests (`tests/test_api.py`, FAKE metrics in a temp folder): contents returned as is with nulls kept,
+  missing file, 4 kinds of broken file, file re-read after a change.
+
+### AI Performance page (`frontend/views/performance.py`)
+
+- 01 Model selection: validation rows only, F1 / recall / FPR, selected model highlighted
+  (green edge + "Selected" text), badge "Validation".
+- 02 Final evaluation: 5 KPI (accuracy, precision, recall, F1, FPR), confusion matrix heatmap
+  (rows = actual class, columns = predicted class, TN/FP/FN/TP written in the cells), recall by
+  attack family with test support, badge "Independent test".
+- 03 Reading the numbers: FP/FN in plain words with the real counts, why recall and FPR both matter,
+  methodology (80/20 stratified split, seed 42, threshold = max F1 with FPR <= 1 %, KDDTest+ used
+  once after the freeze, unseen attack types). Methodology text matches `docs/status-ml.md`.
+- A null value is shown as "Not computed yet" (`utils.fmt_pct`), never as a number.
+- Warning if the last scan used another model/threshold than the one in `metrics.json`.
+
+### Redesign (all pages)
+
+- Fonts: Inter + JetBrains Mono, variable WOFF2 (Latin subset, SIL OFL, licenses next to them) in
+  `frontend/static/fonts/`, served by Streamlit static serving (`enableStaticServing`). Streamlit 1.41
+  serves `.woff2` as `text/plain`; Edge still loads them (checked with `document.fonts.check`).
+  System fonts remain the fallback.
+- Hero header (shield with halo, CSS radar sweep), background grid + cyan / dark violet glows,
+  frosted cards with a 1px gradient edge, per-card accent, 2px hover lift.
+- Bento overview: thick 240-degree gauge (emerald -> amber -> coral) + 4 KPI, count-up on first
+  display (`st.components.v1.html` iframe; final values are in the HTML, so they are right without JS).
+  Gauge bands (5 % / 25 %) are a display cue, written on the card.
+- Numbered sections (01 Overview ... 05 Inspector) with a staggered fade + 8px rise, once per mount.
+  All motion off under `prefers-reduced-motion`.
+- Sidebar: logo, navigation icons, System status (API, model, threshold of the last scan) and
+  Model card (from `GET /metrics`: model, threshold, evaluated pipeline SHA-256, evaluation date).
+- Inspector: big Attack/Normal badge, score bar with the threshold mark, features in 4 cards.
+  Values far from the Normal rows of the same file are amber with a marker and the Normal median
+  ("Compared with Normal rows in this file — not a model explanation"). Rule in
+  `utils.unusual_features`: outside median +/- 3 x 1.4826 x MAD, or != median when the Normal rows
+  all share one value, or a category no Normal row has; needs >= 5 other Normal rows.
+- `server.maxUploadSize = 10`, so the upload box shows the API limit (10 MB).
+
+### Step 5A results (2026-11-28)
+
+| Check | Result |
+|---|---|
+| `python -m pytest -q` | **107 passed** (24 new: 7 API `/metrics`, 17 frontend helpers) |
+| `GET /metrics`, real API + real files | 200, same content as the file; 503 with an empty models folder |
+| AppTest (real API, real model) | 0 exceptions: empty, results, 2 filters, no features, 6 errors, Performance (badges, selected row, real FP count 273, 2 charts), About, Performance with API offline |
+| Count-up final values (read in the iframe) | Scan 50.0 / 20 / 10 / 10 / 50.0; Performance 79.9 / 96.9 / 66.8 / 79.1 / 2.81 (= `metrics.json`) |
+| Edge headless screenshots, 4 rounds | Fixed: header pills wrapping, overview below the fold, gauge ticks over the value, chart card edge hidden under Plotly, overlapping confusion-matrix text, Streamlit table borders, feature names broken mid-word, uneven attack-surface cards, misaligned KPI strip, buttons broken at 1024 px |
+
+**Not checked by a person in a browser:** clicking Upload / Analyze / downloads (screenshots use a
+preview script that runs a real scan), hover lift, radar and count-up motion as seen by a person
+(screenshots are still frames), reduced-motion mode visually, phones and widths under 1024 px.
+Known Streamlit 1.41 behavior: opening `/performance` or `/about` directly by URL shows a
+"Page not found" box; navigating with the sidebar does not.
+
+**Proposal for Person 1 (contract change, not done):** add `trained_at` and the loaded pipeline
+`sha256` to `GET /health`, so the model card shows the training date and the model actually loaded
+(today it shows the evaluated pipeline from `metrics.json`).
+
 ## Contract decisions (agreed with Person 1)
 
 - `docs/integration-contract.md` is the only reference. The "proposed v1" sections in
@@ -235,8 +316,8 @@ All fields match the contract (`HealthResponse`, `PredictionItem`, `PredictionSu
 1. No range checks: `attack_probability` (0..1) and `risk_score` (0..100) are plain `float` / `int`.
 2. The contract does not define the body of a 422 ("list of problems") or a 503 error. See the
    proposal below.
-3. `GET /metrics` returns raw `metrics.json`, so there is no Pydantic model. Fine, because Person 1
-   adds extra keys (`threshold`, `family_recall`, `kddtest_21`, `sample_count`).
+3. `GET /metrics` returns raw `metrics.json`, so there is no Pydantic model. Done this way on purpose
+   in Step 5A: Person 1 adds extra keys (`threshold`, `family_recall`, `kddtest_21`, `sample_count`).
 
 ## Error format: proposal (to confirm with Person 1)
 
@@ -266,5 +347,5 @@ Person 1 built the pipeline with scikit-learn 1.5.2, xgboost 2.1.3 and joblib 1.
 ## Next step
 
 1. Agree with Person 1 on pinning `pyarrow==18.1.0` in `requirements.txt`.
-2. Step 5: `GET /metrics` and the AI Performance page (validation vs KDDTest+ shown separately).
+2. Agree with Person 1 on adding `trained_at` and `sha256` to `GET /health` (model card).
 3. Ask Person 1 for expected scores on `data/sample.csv` to do a real score parity check.
