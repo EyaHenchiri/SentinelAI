@@ -400,3 +400,137 @@ def test_old_database_without_sha_column_is_upgraded(tmp_path, monkeypatch):
     from backend import database
     analysis_id = database.save_analysis("x.csv", "m", 0.4, 1, 1, 0, [], "a" * 64)
     assert database.get_analysis(analysis_id)["model_sha256"] == "a" * 64
+
+
+# --- hybrid detector, modes and safety (Step 1) ------------------------------------------
+
+REAL_MODELS = prediction.DEFAULT_MODELS_DIR
+REAL_V1_READY = (REAL_MODELS / "pipeline.joblib").is_file() and (REAL_MODELS / "manifest.json").is_file()
+needs_real_v1 = pytest.mark.skipif(not REAL_V1_READY, reason="models/pipeline.joblib not available")
+
+
+class FakeDetector:
+    """FAKE hybrid detector for tests: v1 labels from FAKE_SCORES plus fixed detector fields."""
+
+    novelty_enabled = True
+
+    def analyze(self, X, explain=False, max_explained=200):
+        rows = []
+        for i, score in enumerate(FAKE_SCORES[: len(X)]):
+            attack = bool(score >= FAKE_THRESHOLD)
+            rows.append({
+                "row": i, "label": "Attack" if attack else "Normal", "attack_probability": float(score),
+                "risk_score": int(round(score * 100)), "attack_category": "DoS" if attack else None,
+                "top_features": [{"feature": "service", "value": 1.5, "direction": "towards_attack",
+                                  "feature_value": "private", "reason": "FAKE reason"}] if attack else None,
+                "status": "detected_attack" if attack else ("suspicious_unknown" if i == 2 else "normal_activity"),
+                "status_label": "FAKE", "anomaly_score": 0.6 if i == 2 else 0.1, "anomaly_threshold": 0.55,
+                "detection_source": "xgboost" if attack else ("isolation_forest" if i == 2 else None),
+                "recommended_action": "FAKE action", "novelty_enabled": True,
+            })
+        return rows
+
+
+def test_detector_fields_are_returned_not_dropped():
+    fake = FakeDetector()
+    prediction.set_model(build_model(FakePipeline(), FAKE_CONFIG, SCHEMA), detector=fake)
+    body = post_csv(SAMPLE_BYTES).json()
+    p = body["predictions"]
+    assert [r["label"] for r in p] == EXPECTED_LABELS  # still the v1 decision
+    assert p[0]["status"] == "detected_attack" and p[0]["attack_category"] == "DoS"
+    assert p[0]["top_features"][0] == {"feature": "service", "value": 1.5, "direction": "towards_attack",
+                                       "feature_value": "private", "reason": "FAKE reason"}
+    assert p[2]["status"] == "suspicious_unknown" and p[2]["label"] == "Normal"
+    assert p[2]["detection_source"] == "isolation_forest" and p[2]["anomaly_score"] == 0.6
+    assert client.get("/health").json()["model_mode"] == "hybrid"
+
+
+def test_v1_answer_keeps_exactly_the_contract_keys():
+    inject_fake()
+    first = post_csv(SAMPLE_BYTES).json()["predictions"][0]
+    assert set(first) == {"row", "label", "attack_probability", "risk_score", "attack_category", "top_features"}
+
+
+def test_detector_label_must_follow_the_v1_threshold():
+    class LyingDetector(FakeDetector):
+        def analyze(self, X, explain=False, max_explained=200):
+            rows = super().analyze(X)
+            rows[0]["label"] = "Normal"  # score 0.4 >= 0.4 must be Attack
+            return rows
+
+    prediction.set_model(build_model(FakePipeline(), FAKE_CONFIG, SCHEMA), detector=LyingDetector())
+    with pytest.raises(RuntimeError, match="v1 threshold"):
+        prediction.predict(pd.read_csv(FIXTURES / "sample.csv"))
+
+
+def test_health_has_mode_and_error_fields():
+    body = client.get("/health").json()
+    assert {"status", "version", "model_loaded", "model_mode", "model_error"} <= set(body)
+
+
+def _copy_v2_manifests(dest: Path) -> None:
+    for name in ("manifest.json", "novelty_config.json"):
+        (dest / name).write_bytes((REAL_MODELS / "v2" / name).read_bytes())
+
+
+@needs_real_v1
+@pytest.mark.parametrize("novelty", ["1", "0"])
+def test_absent_v2_file_falls_back_to_v1(tmp_path, monkeypatch, novelty):
+    monkeypatch.setenv("SENTINEL_NOVELTY", novelty)
+    _copy_v2_manifests(tmp_path)  # manifests only: every v2 .joblib is absent
+    message = prediction.init_model(v2_dir=tmp_path)
+    assert "missing in models/v2" in message
+    health = client.get("/health").json()
+    assert health["model_loaded"] is True and health["model_mode"] == "v1_fallback"
+    assert "pipeline_multiclass.joblib" in health["model_error"]
+    resp = post_csv(SAMPLE_BYTES)
+    assert resp.status_code == 200
+    first = resp.json()["predictions"][0]
+    assert set(first) == {"row", "label", "attack_probability", "risk_score", "attack_category", "top_features"}
+
+
+@needs_real_v1
+def test_wrong_v2_hash_loads_nothing_and_answers_503(tmp_path, monkeypatch):
+    monkeypatch.setenv("SENTINEL_NOVELTY", "1")
+    _copy_v2_manifests(tmp_path)
+    (tmp_path / "pipeline_multiclass.joblib").write_bytes(b"FAKE bytes, not the real model")
+    prediction.init_model(v2_dir=tmp_path)
+    health = client.get("/health").json()
+    assert health["model_loaded"] is False and health["model_mode"] is None
+    assert "SHA-256 does not match" in health["model_error"]
+    resp = post_csv(SAMPLE_BYTES)
+    assert resp.status_code == 503 and resp.json()["detail"] == MODEL_NOT_LOADED
+
+
+def test_wrong_v1_hash_is_never_unpickled(tmp_path, monkeypatch):
+    X = pd.read_csv(FIXTURES / "sample.csv")
+    joblib.dump(DummyClassifier(strategy="prior").fit(X, [0, 1] * (len(X) // 2)), tmp_path / "pipeline.joblib")
+    (tmp_path / "config.json").write_text(json.dumps(FAKE_CONFIG), encoding="utf-8")
+    (tmp_path / "schema.json").write_text(json.dumps(SCHEMA), encoding="utf-8")
+    (tmp_path / "manifest.json").write_text(json.dumps({"pipeline_sha256": "0" * 64}), encoding="utf-8")
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path))
+    monkeypatch.setattr(prediction.joblib, "load", lambda *a, **k: pytest.fail("joblib.load must not run"))
+    prediction.init_model()
+    health = client.get("/health").json()
+    assert health["model_loaded"] is False and "does not match manifest.json" in health["model_error"]
+    assert post_csv(SAMPLE_BYTES).status_code == 503
+
+
+def test_models_dir_elsewhere_runs_v1_alone_and_says_why(tmp_path, monkeypatch):
+    X = pd.read_csv(FIXTURES / "sample.csv")
+    joblib.dump(DummyClassifier(strategy="prior").fit(X, [0, 1] * (len(X) // 2)), tmp_path / "pipeline.joblib")
+    (tmp_path / "config.json").write_text(json.dumps(FAKE_CONFIG), encoding="utf-8")
+    (tmp_path / "schema.json").write_text(json.dumps(SCHEMA), encoding="utf-8")
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path))
+    message = prediction.init_model()
+    assert message.startswith("WARNING") and "MODELS_DIR" in message
+    health = client.get("/health").json()
+    assert health["model_mode"] == "v1_fallback" and "only reads" in health["model_error"]
+
+
+@needs_real_v1
+def test_invalid_novelty_switch_loads_nothing(monkeypatch):
+    monkeypatch.setenv("SENTINEL_NOVELTY", "maybe")
+    prediction.init_model()
+    health = client.get("/health").json()
+    assert health["model_loaded"] is False and "SENTINEL_NOVELTY" in health["model_error"]

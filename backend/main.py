@@ -30,7 +30,8 @@ logger = logging.getLogger("uvicorn.error")  # shows in the uvicorn console
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     message = prediction.init_model()
-    (logger.info if prediction.model_loaded() else logger.warning)(message)
+    degraded = not prediction.model_loaded() or prediction.model_error()
+    (logger.warning if degraded else logger.info)(message)
     database.init_db()
     yield
 
@@ -40,10 +41,15 @@ app = FastAPI(title="SentinelAI API", version=APP_VERSION, lifespan=lifespan)
 
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
-    return HealthResponse(status="ok", version=APP_VERSION, model_loaded=prediction.model_loaded())
+    return HealthResponse(
+        status="ok", version=APP_VERSION, model_loaded=prediction.model_loaded(),
+        model_mode=prediction.model_mode(), model_error=prediction.model_error(),
+    )
 
 
-@app.post("/predict", response_model=PredictResponse)
+# exclude_unset: the optional detector fields appear only when the detector filled them,
+# so a v1-only answer keeps exactly the contract keys.
+@app.post("/predict", response_model=PredictResponse, response_model_exclude_unset=True)
 def predict(file: UploadFile = File(...)) -> PredictResponse:
     """Classify every row of an uploaded CSV (contract section 2) as Normal or Attack.
 
