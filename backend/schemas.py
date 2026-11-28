@@ -1,12 +1,12 @@
 """Pydantic request/response schemas.
 
 Must stay in sync with docs/integration-contract.md.
-Only HealthResponse is used right now; the others are the agreed contract.
+Used: HealthResponse, PredictResponse. The others are the agreed contract.
 """
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class HealthResponse(BaseModel):
@@ -23,8 +23,8 @@ class FeatureContribution(BaseModel):
 class PredictionItem(BaseModel):
     row: int
     label: Literal["Normal", "Attack"]
-    attack_probability: float  # 0..1
-    risk_score: int  # 0..100
+    attack_probability: float = Field(ge=0, le=1)  # raw model score, not calibrated
+    risk_score: int = Field(ge=0, le=100)
     attack_category: Optional[str] = None  # bonus multiclass
     top_features: Optional[list[FeatureContribution]] = None  # SHAP, optional
 

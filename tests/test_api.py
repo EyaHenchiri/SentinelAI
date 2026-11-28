@@ -1,8 +1,76 @@
-from fastapi.testclient import TestClient
+"""API tests. Every model used here is a FAKE test double, never the real pipeline.
 
-from backend.main import app
+The FAKE predictor returns fixed, known scores so labels, totals and thresholds can be
+checked exactly. It is injected with prediction.set_model(); the API never uses it on its own.
+"""
+
+import json
+import sqlite3
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+from sklearn.dummy import DummyClassifier
+
+from backend import prediction
+from backend.main import MODEL_NOT_LOADED, app
+from backend.prediction import ModelLoadError, build_model, load_model
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+SCHEMA = json.loads((FIXTURES / "schema.json").read_text(encoding="utf-8"))
+SAMPLE_BYTES = (FIXTURES / "sample.csv").read_bytes()
+N_ROWS = 20
+
+FAKE_THRESHOLD = 0.4
+FAKE_CONFIG = {"selected_model": "FAKE-model", "threshold": FAKE_THRESHOLD}
+# Known Attack scores for the 20 sample rows. Row 0 is exactly the threshold,
+# row 1 is the largest float just below it.
+FAKE_SCORES = np.array(
+    [FAKE_THRESHOLD, np.nextafter(FAKE_THRESHOLD, 0.0), 0.0, 1.0, 0.95,
+     0.1, 0.2, 0.3, 0.5, 0.6, 0.7, 0.8, 0.9, 0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65]
+)
+EXPECTED_LABELS = ["Attack" if s >= FAKE_THRESHOLD else "Normal" for s in FAKE_SCORES]
 
 client = TestClient(app)
+
+
+class FakePipeline:
+    """FAKE predictor for tests only: returns FAKE_SCORES, it is not a model."""
+
+    def __init__(self, classes=(0, 1)):
+        self.classes_ = np.array(classes)
+        self.calls = 0
+
+    def predict_proba(self, X):
+        self.calls += 1
+        attack = FAKE_SCORES[: len(X)]
+        column = {1: attack, 0: 1.0 - attack}
+        return np.column_stack([column[c] for c in self.classes_])
+
+
+def inject_fake(classes=(0, 1)) -> FakePipeline:
+    fake = FakePipeline(classes)
+    prediction.set_model(build_model(fake, FAKE_CONFIG, SCHEMA))
+    return fake
+
+
+def post_csv(raw: bytes, filename: str = "sample.csv"):
+    return client.post("/predict", files={"file": (filename, raw, "text/csv")})
+
+
+@pytest.fixture(autouse=True)
+def isolated_state(tmp_path, monkeypatch):
+    """Each test: own SQLite file, no model loaded before and after."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+    prediction.set_model(None)
+    yield
+    prediction.set_model(None)
+
+
+# --- /health ----------------------------------------------------------------
 
 
 def test_health_returns_ok():
@@ -14,4 +82,167 @@ def test_health_returns_ok():
     assert isinstance(body["model_loaded"], bool)
 
 
-# TODO(Person 2): tests for /predict (valid CSV, missing columns, wrong types)
+def test_health_before_and_after_model_loaded():
+    assert client.get("/health").json()["model_loaded"] is False
+    inject_fake()
+    assert client.get("/health").json()["model_loaded"] is True
+
+
+# --- POST /predict ---------------------------------------------------------
+
+
+def test_predict_valid_sample_returns_contract_response():
+    inject_fake()
+    resp = post_csv(SAMPLE_BYTES)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) == {"analysis_id", "model", "threshold", "summary", "predictions"}
+    assert body["model"] == "FAKE-model"
+    assert body["threshold"] == FAKE_THRESHOLD
+    assert isinstance(body["analysis_id"], int)
+
+    summary = body["summary"]
+    assert summary == {
+        "total": N_ROWS,
+        "normal": EXPECTED_LABELS.count("Normal"),
+        "attack": EXPECTED_LABELS.count("Attack"),
+    }
+    assert summary["normal"] + summary["attack"] == summary["total"]
+
+    first = body["predictions"][0]
+    assert set(first) == {"row", "label", "attack_probability", "risk_score", "attack_category", "top_features"}
+    assert first["attack_category"] is None and first["top_features"] is None
+
+
+def test_rows_keep_input_order():
+    inject_fake()
+    predictions = post_csv(SAMPLE_BYTES).json()["predictions"]
+    assert [p["row"] for p in predictions] == list(range(N_ROWS))
+    assert [p["attack_probability"] for p in predictions] == FAKE_SCORES.tolist()
+    assert [p["label"] for p in predictions] == EXPECTED_LABELS
+    assert [p["risk_score"] for p in predictions] == [round(s * 100) for s in FAKE_SCORES]
+
+
+def test_score_equal_to_threshold_is_attack_just_below_is_normal():
+    inject_fake()
+    row0, row1 = post_csv(SAMPLE_BYTES).json()["predictions"][:2]
+    assert row0["attack_probability"] == FAKE_THRESHOLD and row0["label"] == "Attack"
+    assert row1["attack_probability"] < FAKE_THRESHOLD and row1["label"] == "Normal"
+    # Both display risk_score 40: the label uses the raw score, never the rounded one.
+    assert row0["risk_score"] == row1["risk_score"] == 40
+
+
+def test_classes_in_order_1_0_are_handled():
+    inject_fake(classes=(1, 0))  # Attack is column 0 here
+    predictions = post_csv(SAMPLE_BYTES).json()["predictions"]
+    assert [p["attack_probability"] for p in predictions] == FAKE_SCORES.tolist()
+    assert [p["label"] for p in predictions] == EXPECTED_LABELS
+
+
+def test_predict_proba_called_once_per_upload():
+    fake = inject_fake()
+    post_csv(SAMPLE_BYTES)
+    assert fake.calls == 1
+
+
+def test_label_and_difficulty_columns_are_ignored():
+    inject_fake()
+    df = pd.read_csv(FIXTURES / "sample.csv", dtype=str, keep_default_na=False)
+    df["label"], df["difficulty"] = "normal", "21"
+    resp = post_csv(df.to_csv(index=False).encode("utf-8"))
+    assert resp.status_code == 200
+    assert resp.json()["summary"]["total"] == N_ROWS
+
+
+def test_invalid_csv_returns_422_with_list_of_problems():
+    inject_fake()
+    df = pd.read_csv(FIXTURES / "sample.csv", dtype=str, keep_default_na=False).drop(columns=["src_bytes"])
+    resp = post_csv(df.to_csv(index=False).encode("utf-8"))
+    assert resp.status_code == 422
+    detail = resp.json()["detail"]
+    assert isinstance(detail, list)
+    assert any("'src_bytes'" in d for d in detail)
+
+
+def test_empty_file_returns_422():
+    inject_fake()
+    resp = post_csv(b"")
+    assert resp.status_code == 422
+    assert resp.json() == {"detail": ["File is empty."]}
+
+
+def test_file_too_large_returns_413(monkeypatch):
+    inject_fake()
+    monkeypatch.setenv("MAX_UPLOAD_MB", "0.001")  # about 1 KB
+    resp = post_csv(SAMPLE_BYTES)
+    assert resp.status_code == 413
+    assert "too large" in resp.json()["detail"]
+
+
+def test_no_model_returns_503():
+    resp = post_csv(SAMPLE_BYTES)
+    assert resp.status_code == 503
+    assert resp.json() == {"detail": MODEL_NOT_LOADED}
+
+
+def test_analysis_summary_is_saved(tmp_path):
+    inject_fake()
+    first = post_csv(SAMPLE_BYTES, filename="first.csv").json()
+    second = post_csv(SAMPLE_BYTES, filename="second.csv").json()
+    assert second["analysis_id"] == first["analysis_id"] + 1
+
+    with sqlite3.connect(tmp_path / "test.db") as conn:
+        row = conn.execute(
+            "SELECT filename, model, threshold, total, normal, attack FROM analyses WHERE id = ?",
+            (second["analysis_id"],),
+        ).fetchone()
+    s = second["summary"]
+    assert row == ("second.csv", "FAKE-model", FAKE_THRESHOLD, s["total"], s["normal"], s["attack"])
+
+
+# --- model loader -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("threshold", [1.5, -0.1, "0.4", True, None])
+def test_invalid_threshold_is_rejected(threshold):
+    with pytest.raises(ModelLoadError, match="threshold"):
+        build_model(FakePipeline(), {**FAKE_CONFIG, "threshold": threshold}, SCHEMA)
+
+
+def test_pipeline_without_predict_proba_is_rejected():
+    class NoProba:
+        classes_ = np.array([0, 1])
+
+    with pytest.raises(ModelLoadError, match="predict_proba"):
+        build_model(NoProba(), FAKE_CONFIG, SCHEMA)
+
+
+def test_pipeline_without_attack_class_is_rejected():
+    with pytest.raises(ModelLoadError, match="classes_"):
+        build_model(FakePipeline(classes=(0, 2)), FAKE_CONFIG, SCHEMA)
+
+
+def test_missing_artifacts_do_not_crash_startup(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path))  # empty folder
+    with pytest.raises(ModelLoadError, match="pipeline.joblib"):
+        load_model()
+    with TestClient(app) as c:  # runs the startup (lifespan) code
+        assert c.get("/health").json()["model_loaded"] is False
+        assert c.post("/predict", files={"file": ("s.csv", SAMPLE_BYTES)}).status_code == 503
+
+
+def test_real_joblib_bundle_is_loaded_at_startup(tmp_path, monkeypatch):
+    """FAKE bundle on disk: a sklearn DummyClassifier (not a trained IDS model)."""
+    X = pd.read_csv(FIXTURES / "sample.csv")
+    y = [0, 1] * (len(X) // 2)
+    joblib.dump(DummyClassifier(strategy="prior").fit(X, y), tmp_path / "pipeline.joblib")
+    (tmp_path / "config.json").write_text(json.dumps(FAKE_CONFIG), encoding="utf-8")
+    (tmp_path / "schema.json").write_text(json.dumps(SCHEMA), encoding="utf-8")
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path))
+
+    with TestClient(app) as c:
+        assert c.get("/health").json()["model_loaded"] is True
+        assert len(prediction.get_model().sha256) == 64
+        body = c.post("/predict", files={"file": ("s.csv", SAMPLE_BYTES)}).json()
+    assert body["summary"]["total"] == N_ROWS
+    assert all(p["attack_probability"] == 0.5 for p in body["predictions"])  # prior of y
