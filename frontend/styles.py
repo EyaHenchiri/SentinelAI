@@ -14,6 +14,7 @@ from html import escape
 import streamlit as st
 
 import theme as t
+from i18n import t as tr
 
 # Outline icons, 1.6px stroke, grey by default. Used inline before a label, never in a tinted box.
 _ICON_PATHS = {
@@ -278,6 +279,7 @@ button:active:not(:disabled) {{ transform: scale(0.97); }}
 [data-testid="stDataFrame"] {{ border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }}
 .stCaption, [data-testid="stCaptionContainer"] {{ color: var(--muted) !important; }}
 [data-testid="stWidgetLabel"] p {{ color: var(--muted); font-size: 13px; }}
+.stApp p.sx-wlabel {{ color: var(--muted); font-size: 13px; margin: 0 0 -6px; }}
 
 /* Keyboard focus stays visible */
 a:focus-visible, button:focus-visible, [role="radio"]:focus-visible, [role="option"]:focus-visible {{
@@ -306,6 +308,33 @@ def html(markup: str) -> None:
     st.markdown(markup, unsafe_allow_html=True)
 
 
+def lang_key(name: str) -> str:
+    """Widget key for the current language.
+
+    Streamlit identifies a widget by its label AND by its displayed options, so a translated widget
+    becomes a new widget when the language changes. Each language gets its own key, and the chosen
+    value is kept in st.session_state[name + "__value"] (see kept / keep) to seed the other one."""
+    from i18n import current_lang
+
+    return f"{name}_{current_lang()}"
+
+
+def kept(name: str, fallback):
+    return st.session_state.get(f"{name}__value", fallback)
+
+
+def keep(name: str, value) -> None:
+    st.session_state[f"{name}__value"] = value
+
+
+def widget_label(text: str) -> None:
+    """Translated label shown above a widget whose own label is fixed and hidden.
+
+    Streamlit identifies a widget partly by its label: a label that changes with the language would
+    reset the widget (theme, filters, chosen row, uploaded file). So widgets keep a constant label."""
+    st.markdown(f'<p class="sx-wlabel">{escape(text)}</p>', unsafe_allow_html=True)
+
+
 # --- components -------------------------------------------------------------------
 
 
@@ -326,18 +355,18 @@ def pill(kind: str, text: str, icon_name: str | None = None, big: bool = False) 
     return f'<span class="sx-pill {kind}{" big" if big else ""}">{ico}{escape(text)}</span>'
 
 
-STATUS_PILL = {  # colour + text + icon for each status: never colour alone
-    "detected_attack": ("attack", "Attack", "alert"),
-    "suspicious_unknown": ("suspicious", "Suspicious unknown activity \u2013 needs review", "eye"),
-    "normal_activity": ("normal", "Normal", "check"),
+STATUS_PILL = {  # colour + text key + icon for each status: never colour alone
+    "detected_attack": ("attack", "status.attack", "alert"),
+    "suspicious_unknown": ("suspicious", "status.suspicious_long", "eye"),
+    "normal_activity": ("normal", "status.normal", "check"),
 }
 
 
 def status_pill(status: str, big: bool = False, short: bool = False) -> str:
-    kind, text, icon_name = STATUS_PILL.get(status, STATUS_PILL["normal_activity"])
+    kind, key, icon_name = STATUS_PILL.get(status, STATUS_PILL["normal_activity"])
     if short and status == "suspicious_unknown":
-        text = "Suspicious \u2013 needs review"
-    return pill(kind, text, icon_name, big)
+        key = "status.suspicious_short"
+    return pill(kind, tr(key), icon_name, big)
 
 
 def label_pill(label: str, big: bool = False) -> str:
@@ -447,13 +476,14 @@ def shap_bars(items: list[dict]) -> str:
         side = "up" if up else "down"
         width = 50 * abs(i["value"]) / biggest
         shown = "" if i["feature_value"] is None else f"<small>= {escape(str(i['feature_value']))}</small>"
-        word = "towards Attack" if up else "towards Normal"
+        word = tr("insp.pushes_attack") if up else tr("insp.pushes_normal")
         why = f'<div class="sx-shap-why">{escape(i["reason"])}</div>' if i["reason"] else ""
         rows += (
             f'<div class="sx-shap-row"><div class="sx-shap-name">{escape(i["feature"])}{shown}</div>'
             f'<div class="sx-shap-val {side}">{i["value"]:+.2f}</div>'
-            f'<div class="sx-shap-track" role="img" aria-label="{escape(i["feature"])} pushes {word}">'
+            f'<div class="sx-shap-track" role="img" aria-label="{escape(i["feature"])}: {escape(word)}">'
             f'<div class="sx-shap-bar {side}" style="width:{width:.1f}%"></div></div>{why}</div>'
         )
-    axis = '<div class="sx-shap-axis"><span>\u2190 towards Normal</span><span>towards Attack \u2192</span></div>'
+    axis = (f'<div class="sx-shap-axis"><span>{escape(tr("insp.towards_normal"))}</span>'
+            f'<span>{escape(tr("insp.towards_attack"))}</span></div>')
     return f'<div class="sx-shap">{axis}{rows}</div>'

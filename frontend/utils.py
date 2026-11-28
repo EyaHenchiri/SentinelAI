@@ -12,15 +12,18 @@ import re
 
 import pandas as pd
 
+try:  # imported as frontend.utils (tests) or as utils (Streamlit runs frontend/ as the script folder)
+    from . import i18n
+except ImportError:
+    import i18n
+
 ATTACK, NORMAL = "Attack", "Normal"
 
 # The hybrid detector's three statuses. Without it (v1 fallback) a row's status follows its label.
 DETECTED, SUSPICIOUS, NORMAL_ACTIVITY = "detected_attack", "suspicious_unknown", "normal_activity"
 STATUS_SHORT = {DETECTED: "Attack", SUSPICIOUS: "Suspicious", NORMAL_ACTIVITY: "Normal"}
 SUSPICIOUS_TEXT = "Suspicious unknown activity \u2013 needs review"
-SOURCE_TEXT = {"xgboost": "XGBoost (v1 model)", "isolation_forest": "Isolation Forest (novelty)",
-               "both": "XGBoost and Isolation Forest"}
-MODE_TEXT = {"hybrid": "Hybrid", "v1_only": "v1 only", "v1_fallback": "v1 fallback"}
+
 IGNORED_COLUMNS = ("label", "difficulty")
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
@@ -154,7 +157,7 @@ def normal_baseline(predictions: list[dict], features: pd.DataFrame | None, excl
     return features.loc[rows]
 
 
-def unusual_features(row: dict, baseline: pd.DataFrame, min_rows: int = 5) -> dict[str, str]:
+def unusual_features(row: dict, baseline: pd.DataFrame, min_rows: int = 5, lang: str = "en") -> dict[str, str]:
     """Features of one connection that differ from the Normal rows of the same file.
 
     Numbers: outside median +/- 3 robust deviations (1.4826 x MAD), or simply != median when
@@ -176,9 +179,9 @@ def unusual_features(row: dict, baseline: pd.DataFrame, min_rows: int = 5) -> di
             med = float(col.median())
             spread = 1.4826 * float((col - med).abs().median())
             if (spread == 0 and x != med) or (spread > 0 and abs(x - med) > 3 * spread):
-                flags[name] = f"Normal median {med:g}"
+                flags[name] = i18n.t("insp.normal_median", lang, value=f"{med:g}")
         elif str(value) not in set(col.astype(str)):
-            flags[name] = "not seen in Normal rows"
+            flags[name] = i18n.t("insp.not_seen", lang)
     return flags
 
 
@@ -194,9 +197,9 @@ def is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
-def fmt_pct(value: object, digits: int = 1) -> str:
+def fmt_pct(value: object, digits: int = 1, lang: str = "en") -> str:
     """0.7991 -> '79.9 %'. null or anything not a number -> 'Not computed yet' (never a made-up value)."""
-    return f"{value * 100:.{digits}f} %" if is_number(value) else NOT_COMPUTED
+    return f"{value * 100:.{digits}f} %" if is_number(value) else i18n.t("common.not_computed", lang)
 
 
 def fmt_count(value: object) -> str:
@@ -264,16 +267,16 @@ def family_recall(metrics: dict) -> list[dict]:
     return out
 
 
-def model_mismatch(metrics: dict, last_response: dict | None) -> str | None:
+def model_mismatch(metrics: dict, last_response: dict | None, lang: str = "en") -> str | None:
     """Warn when the last scan used another model/threshold than the one these metrics describe."""
     if not last_response:
         return None
     m_model, m_thr = metrics.get("selected_model"), metrics.get("threshold")
     r_model, r_thr = last_response.get("model"), last_response.get("threshold")
     if m_model is not None and r_model is not None and m_model != r_model:
-        return f"The last scan used model {r_model}, but these metrics describe {m_model}."
+        return i18n.t("perf.mismatch.model", lang, scan=r_model, metrics=m_model)
     if is_number(m_thr) and is_number(r_thr) and abs(float(m_thr) - float(r_thr)) > 1e-9:
-        return f"The last scan used threshold {r_thr:g}, but these metrics were computed at {m_thr:g}."
+        return i18n.t("perf.mismatch.threshold", lang, scan=f"{r_thr:g}", metrics=f"{m_thr:g}")
     return None
 
 
@@ -320,18 +323,19 @@ def tape_points(predictions: list[dict], max_points: int = 1500) -> tuple[list[i
             [STATUS_SHORT[status_of(p)] for p in ordered])
 
 
-def scan_finding(kpis: dict, filename: str, threshold: float, suspicious: int | None = None) -> str:
+def scan_finding(kpis: dict, filename: str, threshold: float, suspicious: int | None = None,
+                 lang: str = "en") -> str:
     """One plain sentence that answers the Scan screen's question."""
     total, attack = kpis["total"], kpis["attack"]
-    review = (f" {suspicious:,} more look unusual and need review." if suspicious else "")
+    review = i18n.t("scan.finding.review", lang, n=f"{suspicious:,}") if suspicious else ""
     if total == 0:
-        return f"{filename} has no rows to score."
+        return i18n.t("scan.finding.empty", lang, file=filename)
     if attack == 0:
         if suspicious:
-            return f"No connection in {filename} reached the {threshold:g} threshold.{review}"
-        return f"No connection in {filename} reached the {threshold:g} threshold: all {total:,} look Normal."
-    return (f"{attack:,} of {total:,} connections in {filename} scored at or above the {threshold:g} threshold "
-            f"({kpis['attack_pct']:.1f} %).{review}")
+            return i18n.t("scan.finding.none_review", lang, file=filename, threshold=f"{threshold:g}") + review
+        return i18n.t("scan.finding.none", lang, file=filename, threshold=f"{threshold:g}", total=f"{total:,}")
+    return i18n.t("scan.finding.attacks", lang, attack=f"{attack:,}", total=f"{total:,}", file=filename,
+                  threshold=f"{threshold:g}", pct=f"{kpis['attack_pct']:.1f}") + review
 
 
 # --- history (GET /history) -----------------------------------------------------------
@@ -361,15 +365,15 @@ def trend_points(items: list[dict]) -> tuple[list[str], list[float]]:
     return [f"#{int(it['id'])}" for it in ordered], shares
 
 
-def history_finding(items: list[dict]) -> str:
+def history_finding(items: list[dict], lang: str = "en") -> str:
     if not items:
-        return "No scans yet. Run one on the Scan page and it appears here."
+        return i18n.t("hist.finding.none", lang)
     latest = items[0]
     total, attack = int(latest["total"]), int(latest["attack"])
     share = 100.0 * attack / total if total else 0.0
-    n = len(items)
-    return (f"{n:,} scan{'s' if n != 1 else ''} stored. The latest, {latest['filename']}, "
-            f"had {attack:,} Attack rows of {total:,} ({share:.1f} %).")
+    key = "hist.finding_one" if len(items) == 1 else "hist.finding"
+    return i18n.t(key, lang, n=f"{len(items):,}", file=latest["filename"], attack=f"{attack:,}",
+                  total=f"{total:,}", pct=f"{share:.1f}")
 
 
 # --- stress test (KDDTest-21) -----------------------------------------------------------
@@ -385,13 +389,13 @@ def stress_metrics(metrics: dict) -> dict | None:
     return out
 
 
-def performance_finding(metrics: dict) -> str:
+def performance_finding(metrics: dict, lang: str = "en") -> str:
     b = binary_metrics(metrics)
     model = model_display_name(metrics.get("selected_model", "the model"))
     if not (is_number(b["recall"]) and is_number(b["false_positive_rate"])):
-        return f"{model} has not been evaluated on the independent test set yet."
-    return (f"On KDDTest+, the frozen {model} catches {fmt_pct(b['recall'])} of attacks "
-            f"and flags {fmt_pct(b['false_positive_rate'], 2)} of normal connections by mistake.")
+        return i18n.t("perf.not_evaluated", lang, model=model)
+    return i18n.t("perf.finding", lang, model=model, recall=fmt_pct(b["recall"]),
+                  fpr=fmt_pct(b["false_positive_rate"], 2))
 
 
 
@@ -464,20 +468,22 @@ def shap_items(top_features: object, limit: int = 5) -> list[dict]:
     return sorted(items, key=lambda i: -abs(i["value"]))[:limit]
 
 
-def source_text(source: object) -> str:
-    return SOURCE_TEXT.get(str(source), "\u2014") if source else "\u2014"
+def source_text(source: object, lang: str = "en") -> str:
+    key = f"source.{source}"
+    return i18n.t(key, lang) if source and key in i18n.STRINGS else "\u2014"
 
 
-def mode_info(health: dict | None) -> tuple[str, str, str | None]:
+def mode_info(health: dict | None, lang: str = "en") -> tuple[str, str, str | None]:
     """(text, kind, reason) for the active model mode read from /health.
 
-    kind: ok | neutral | warn | bad. reason is /health's model_error (or None).
+    kind: ok | neutral | warn | bad. reason is /health's model_error (or None), as the API wrote it.
     """
     if not health:
-        return "Unknown", "neutral", None
+        return i18n.t("mode.unknown", lang), "neutral", None
     error = health.get("model_error")
     if not health.get("model_loaded"):
-        return "Not loaded", "bad", error
+        return i18n.t("mode.not_loaded", lang), "bad", error
     mode = health.get("model_mode")
     kind = {"hybrid": "ok", "v1_only": "neutral", "v1_fallback": "warn"}.get(mode, "neutral")
-    return MODE_TEXT.get(mode, "v1"), kind, error
+    text = i18n.t(f"mode.{mode}", lang) if mode in ("hybrid", "v1_only", "v1_fallback") else i18n.t("mode.v1", lang)
+    return text, kind, error

@@ -439,3 +439,55 @@ def test_v1_only_mode_does_not_claim_zero_suspicious():
     assert utils.status_counts(rows)["suspicious"] is None
     assert not utils.novelty_checked(rows) and utils.has_statuses(rows)
     assert utils.novelty_checked([{**r, "novelty_enabled": True} for r in hybrid_rows()])
+
+
+# --- English / French interface (i18n) ----------------------------------------------------------
+
+import re as _re
+import string as _string
+
+from frontend import i18n
+
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+
+
+def _placeholders(text: str) -> set[str]:
+    return {name for _, name, _, _ in _string.Formatter().parse(text) if name}
+
+
+def test_every_key_has_english_and_french_with_the_same_placeholders():
+    missing = [k for k, v in i18n.STRINGS.items() if set(v) != set(i18n.LANGS) or not all(v[l].strip() for l in i18n.LANGS)]
+    assert missing == []
+    different = [k for k, v in i18n.STRINGS.items() if _placeholders(v["en"]) != _placeholders(v["fr"])]
+    assert different == []
+
+
+def test_every_key_used_by_the_interface_exists():
+    used = set()
+    for path in [*FRONTEND.glob("*.py"), *(FRONTEND / "views").glob("*.py")]:
+        used |= set(_re.findall(r"""\btr\(\s*["']([a-z0-9_.]+)["']""", path.read_text(encoding="utf-8")))
+        used |= set(_re.findall(r"""i18n\.t\(\s*["']([a-z0-9_.]+)["']""", path.read_text(encoding="utf-8")))
+    assert used, "no translated text found"
+    assert sorted(used - set(i18n.STRINGS)) == []
+
+
+def test_t_defaults_to_english_and_fails_loudly_on_unknown_keys():
+    assert i18n.t("common.detection_score") == "Detection score"
+    assert i18n.t("common.detection_score", "fr") == "Score de détection"
+    assert i18n.t("status.suspicious_long", "fr") == "Activité inconnue suspecte – à vérifier"
+    assert i18n.t("common.recommended_action", "fr") == "Action recommandée"
+    assert i18n.t("common.attack_family", "fr") == "Famille d'attaque"
+    assert i18n.t("status.attack", "fr") == "Attaque" and i18n.t("status.normal", "fr") == "Normal"
+    assert i18n.t("mode.hybrid", "fr") == "Hybrid"  # standard technical term kept
+    with pytest.raises(KeyError):
+        i18n.t("no.such.key")
+
+
+def test_findings_in_french():
+    kpis = utils.compute_kpis({"total": 18, "normal": 12, "attack": 6})
+    text = utils.scan_finding(kpis, "d.csv", 0.4, 4, "fr")
+    assert text.startswith("6 connexions sur 18 dans d.csv") and text.endswith("sont à vérifier.")
+    assert utils.history_finding(HISTORY, "fr").startswith("3 analyses enregistrées")
+    assert utils.mode_info({"model_loaded": True, "model_mode": "v1_fallback"}, "fr")[0] == "Repli v1"
+    assert utils.source_text("both", "fr") == "XGBoost et Isolation Forest"
+    assert utils.fmt_pct(None, lang="fr") == "Pas encore calculé"

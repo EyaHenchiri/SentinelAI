@@ -15,20 +15,61 @@ from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-DISCLAIMER = (
-    "Detection score is a model score, not a calibrated probability. "
-    "NSL-KDD historical data, not live traffic. Suspicious rows need a human review; "
-    "they are not confirmed attacks."
-)
-TOP_ROWS = 20
-CSV_HEADER = ["Row", "Label", "Status", "Detection score", "Risk score", "Attack family", "Recommended action"]
-STATUS_TEXT = {  # plain ASCII: the PDF core font is Latin-1 (no en dash)
-    "detected_attack": "Attack",
-    "suspicious_unknown": "Suspicious - needs review",
-    "normal_activity": "Normal",
+LANGS = ("en", "fr")
+TEXT = {
+    "en": {
+        "csv": ["Row", "Label", "Status", "Detection score", "Risk score", "Attack family", "Recommended action"],
+        "status": {"detected_attack": "Attack", "suspicious_unknown": "Suspicious - needs review",
+                   "normal_activity": "Normal"},
+        "label": {"Attack": "Attack", "Normal": "Normal"},
+        "mode": {"hybrid": "Hybrid (v1 + novelty detector)", "v1_only": "v1 only (novelty off)",
+                 "v1_fallback": "v1 fallback (a v2 file was missing)"},
+        "subtitle": "Intrusion detection report, analysis {id}",
+        "file": "File", "model": "Model", "mode_key": "Mode", "threshold": "Threshold",
+        "threshold_value": "{value}  (Attack if Detection score >= threshold)", "sha": "Model SHA-256",
+        "not_recorded": "not recorded",
+        "kpis": ["Connections", "Attack", "Suspicious", "Normal", "Attack share"],
+        "by_status": "Connections by status",
+        "top": "Top {n} connections by Detection score",
+        "heads": ["Row", "Status", "Detection score", "Risk score", "Attack family"],
+        "no_rows": "No rows stored for this analysis.",
+        "actions": "Recommended actions (decision support, not automated)",
+        "rows": "{n} rows", "row": "1 row",
+        "disclaimer": ("Detection score is a model score, not a calibrated probability. NSL-KDD historical data, "
+                       "not live traffic. Suspicious rows need a human review; they are not confirmed attacks."),
+    },
+    "fr": {
+        "csv": ["Ligne", "Label", "Statut", "Score de détection", "Score de risque", "Famille d'attaque",
+                "Action recommandée"],
+        "status": {"detected_attack": "Attaque", "suspicious_unknown": "Activité inconnue suspecte - à vérifier",
+                   "normal_activity": "Normal"},
+        "label": {"Attack": "Attaque", "Normal": "Normal"},
+        "mode": {"hybrid": "Hybrid (v1 + détecteur de nouveauté)", "v1_only": "v1 seul (nouveauté éteinte)",
+                 "v1_fallback": "Repli v1 (un fichier v2 manquait)"},
+        "subtitle": "Rapport de détection d'intrusion, analyse {id}",
+        "file": "Fichier", "model": "Modèle", "mode_key": "Mode", "threshold": "Threshold (seuil)",
+        "threshold_value": "{value}  (Attaque si score de détection >= seuil)", "sha": "SHA-256 du modèle",
+        "not_recorded": "non enregistré",
+        "kpis": ["Connexions", "Attaque", "Suspectes", "Normal", "Part d'attaques"],
+        "by_status": "Connexions par statut",
+        "top": "Les {n} connexions au score de détection le plus haut",
+        "heads": ["Ligne", "Statut", "Score de détection", "Score de risque", "Famille d'attaque"],
+        "no_rows": "Aucune ligne enregistrée pour cette analyse.",
+        "actions": "Actions recommandées (aide à la décision, pas d'automatisation)",
+        "rows": "{n} lignes", "row": "1 ligne",
+        "disclaimer": ("Le score de détection est un score du modèle, pas une probabilité calibrée. Données "
+                       "historiques NSL-KDD, pas du trafic en direct. Les lignes suspectes doivent être vérifiées "
+                       "par un humain ; ce ne sont pas des attaques confirmées."),
+    },
 }
-MODE_TEXT = {"hybrid": "Hybrid (v1 + novelty detector)", "v1_only": "v1 only (novelty off)",
-             "v1_fallback": "v1 fallback (a v2 file was missing)"}
+DISCLAIMER = TEXT["en"]["disclaimer"]
+TOP_ROWS = 20
+CSV_HEADER = TEXT["en"]["csv"]
+STATUS_TEXT = TEXT["en"]["status"]
+
+
+def _text(lang: str) -> dict:
+    return TEXT.get(lang, TEXT["en"])
 
 
 def sanitize_cell(value: object) -> object:
@@ -38,21 +79,22 @@ def sanitize_cell(value: object) -> object:
     return value
 
 
-def status_text(p: dict) -> str:
+def status_text(p: dict, lang: str = "en") -> str:
     """Display text of a stored status; empty when the scan ran without the hybrid detector."""
-    return STATUS_TEXT.get(p.get("status") or "", "")
+    return _text(lang)["status"].get(p.get("status") or "", "")
 
 
-def analysis_csv(predictions: list[dict]) -> bytes:
-    """One line per row, readable headers; UTF-8, safe to open in a spreadsheet."""
+def analysis_csv(predictions: list[dict], lang: str = "en") -> bytes:
+    """One line per row, readable headers in the chosen language; UTF-8, safe to open in a spreadsheet."""
+    tx = _text(lang)
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
-    writer.writerow(CSV_HEADER)
+    writer.writerow(tx["csv"])
     for p in predictions:
         writer.writerow([sanitize_cell(v) for v in (
             p["row"] + 1,
-            str(p["label"]),
-            status_text(p),
+            tx["label"].get(str(p["label"]), str(p["label"])),
+            status_text(p, lang),
             f"{float(p['attack_probability']):.6f}",
             int(p["risk_score"]),
             p.get("attack_category") or "",
@@ -61,8 +103,8 @@ def analysis_csv(predictions: list[dict]) -> bytes:
     return out.getvalue().encode("utf-8")
 
 
-def short_sha(sha: str | None) -> str:
-    return f"{sha[:8]}...{sha[-5:]}" if sha and len(sha) == 64 else "not recorded"
+def short_sha(sha: str | None, lang: str = "en") -> str:
+    return f"{sha[:8]}...{sha[-5:]}" if sha and len(sha) == 64 else _text(lang)["not_recorded"]
 
 
 def top_rows(predictions: list[dict], n: int = TOP_ROWS) -> list[dict]:
@@ -102,8 +144,10 @@ def _when(created_at: str) -> str:
         return str(created_at)
 
 
-def analysis_pdf(analysis: dict, predictions: list[dict]) -> bytes:
-    """1-2 page report: header, scan facts, KPIs, status bar, top 20 rows, actions, disclaimer."""
+def analysis_pdf(analysis: dict, predictions: list[dict], lang: str = "en") -> bytes:
+    """1-2 page report in English or French: header, scan facts, KPIs, status bar, top 20 rows, actions,
+    disclaimer. Texts written by the API or the detector (recommended actions, file name) are kept as they are."""
+    tx = _text(lang)
     pdf = FPDF(format="A4")
     pdf.set_margins(18, 16, 18)
     pdf.set_auto_page_break(True, margin=16)
@@ -120,21 +164,21 @@ def analysis_pdf(analysis: dict, predictions: list[dict]) -> bytes:
     pdf.set_text_color(*MUTED)
     pdf.cell(width / 2, 10, _latin1(_when(analysis["created_at"])), align="R", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.set_font("Helvetica", "", 11)
-    pdf.cell(width, 6, _latin1(f"Intrusion detection report, analysis {analysis['id']}"),
+    pdf.cell(width, 6, _latin1(tx["subtitle"].format(id=analysis["id"])),
              new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(4)
 
     facts = [
-        ("File", analysis["filename"]),
-        ("Model", analysis["model"]),
-        ("Mode", MODE_TEXT.get(analysis.get("model_mode") or "", "not recorded")),
-        ("Threshold", f"{float(analysis['threshold']):g}  (Attack if Detection score >= threshold)"),
-        ("Model SHA-256", short_sha(analysis.get("model_sha256"))),
+        (tx["file"], analysis["filename"]),
+        (tx["model"], analysis["model"]),
+        (tx["mode_key"], tx["mode"].get(analysis.get("model_mode") or "", tx["not_recorded"])),
+        (tx["threshold"], tx["threshold_value"].format(value=f"{float(analysis['threshold']):g}")),
+        (tx["sha"], short_sha(analysis.get("model_sha256"), lang)),
     ]
     for key, value in facts:
         pdf.set_font("Helvetica", "", 10)
         pdf.set_text_color(*MUTED)
-        pdf.cell(38, 5.6, key, new_x=XPos.RIGHT, new_y=YPos.TOP)
+        pdf.cell(38, 5.6, _latin1(key), new_x=XPos.RIGHT, new_y=YPos.TOP)
         pdf.set_text_color(*INK)
         pdf.cell(width - 38, 5.6, _latin1(value), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(3)
@@ -143,10 +187,11 @@ def analysis_pdf(analysis: dict, predictions: list[dict]) -> bytes:
     c = status_counts(analysis, predictions)
     total = c["total"]
     share = 100.0 * c["attack"] / total if total else 0.0
-    kpis = [("Connections", f"{total:,}", INK), ("Attack", f"{c['attack']:,}", ATTACK if c["attack"] else INK),
-            ("Suspicious", "-" if c["suspicious"] is None else f"{c['suspicious']:,}",
+    names = tx["kpis"]
+    kpis = [(names[0], f"{total:,}", INK), (names[1], f"{c['attack']:,}", ATTACK if c["attack"] else INK),
+            (names[2], "-" if c["suspicious"] is None else f"{c['suspicious']:,}",
              SUSPICIOUS if c["suspicious"] else INK),
-            ("Normal", f"{c['normal']:,}", INK), ("Attack share", f"{share:.1f} %", INK)]
+            (names[3], f"{c['normal']:,}", INK), (names[4], f"{share:.1f} %", INK)]
     col = width / len(kpis)
     top = pdf.get_y()
     pdf.set_draw_color(*RULE)
@@ -156,7 +201,7 @@ def analysis_pdf(analysis: dict, predictions: list[dict]) -> bytes:
         pdf.set_xy(x, top + 3)
         pdf.set_font("Helvetica", "", 9)
         pdf.set_text_color(*MUTED)
-        pdf.cell(col, 5, label)
+        pdf.cell(col, 5, _latin1(label))
         pdf.set_xy(x, top + 9)
         pdf.set_font("Helvetica", "B", 16)
         pdf.set_text_color(*colour)
@@ -168,10 +213,11 @@ def analysis_pdf(analysis: dict, predictions: list[dict]) -> bytes:
     # One 100% bar: Attack, Suspicious, Normal, each labelled with its count and share.
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_text_color(*INK)
-    pdf.cell(width, 6, "Connections by status", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(width, 6, _latin1(tx["by_status"]), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(1)
-    parts = [("Attack", c["attack"], ATTACK), ("Suspicious - needs review", c["suspicious"] or 0, SUSPICIOUS),
-             ("Normal", c["normal"], NORMAL)]
+    st = tx["status"]
+    parts = [(st["detected_attack"], c["attack"], ATTACK), (st["suspicious_unknown"], c["suspicious"] or 0, SUSPICIOUS),
+             (st["normal_activity"], c["normal"], NORMAL)]
     bar_y, bar_h, x = pdf.get_y(), 7, pdf.l_margin
     for _, n, colour in parts:
         w = width * n / total if total else 0
@@ -184,32 +230,33 @@ def analysis_pdf(analysis: dict, predictions: list[dict]) -> bytes:
         pdf.rect(pdf.l_margin, bar_y, width, bar_h, style="F")
     pdf.set_y(bar_y + bar_h + 1.5)
     pdf.set_font("Helvetica", "", 9)
-    shown = [p for p in parts if p[1] or p[0] != "Suspicious - needs review" or c["suspicious"] is not None]
+    shown = [p for p in parts if p[1] or p[0] != st["suspicious_unknown"] or c["suspicious"] is not None]
     for name, n, colour in shown:
         pdf.set_text_color(*colour)
-        pdf.cell(width / len(shown), 5, f"{name}  {n:,}  ({100 * n / total if total else 0:.1f} %)",
-                 new_x=XPos.RIGHT, new_y=YPos.TOP)
+        label = _latin1(f"{name}  {n:,}  ({100 * n / total if total else 0:.1f} %)")
+        pdf.cell(pdf.get_string_width(label) + 10, 5, label, new_x=XPos.RIGHT, new_y=YPos.TOP)  # sized to its text
     pdf.ln(9)
 
     # Top rows by Detection score.
     rows = top_rows(predictions)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_text_color(*INK)
-    pdf.cell(width, 6, f"Top {len(rows)} connections by Detection score", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.cell(width, 6, _latin1(tx["top"].format(n=len(rows))), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     widths = [width * 0.09, width * 0.31, width * 0.2, width * 0.14, width * 0.26]
-    heads = ["Row", "Status", "Detection score", "Risk score", "Attack family"]
+    heads = tx["heads"]
     aligns = ["R", "L", "R", "R", "L"]
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(*MUTED)
     for w, h, a in zip(widths, heads, aligns):
-        pdf.cell(w, 6, ("  " + h) if a == "L" else h, align=a, new_x=XPos.RIGHT, new_y=YPos.TOP)
+        pdf.cell(w, 6, _latin1(("  " + h) if a == "L" else h), align=a, new_x=XPos.RIGHT, new_y=YPos.TOP)
     pdf.ln(6)
     pdf.set_draw_color(*RULE)
     for p in rows:
         y = pdf.get_y()
         pdf.line(pdf.l_margin, y, pdf.l_margin + width, y)
         status = p.get("status") or ""
-        values = [f"{p['row'] + 1:,}", "  " + (status_text(p) or p["label"]), f"{float(p['attack_probability']):.4f}",
+        shown_status = status_text(p, lang) or tx["label"].get(p["label"], p["label"])
+        values = [f"{p['row'] + 1:,}", "  " + shown_status, f"{float(p['attack_probability']):.4f}",
                   str(int(p["risk_score"])), "  " + (p.get("attack_category") or "-")]
         for i, (w, v, a) in enumerate(zip(widths, values, aligns)):
             alert = i == 1 and (status in ("detected_attack", "suspicious_unknown") or (not status and p["label"] == "Attack"))
@@ -219,7 +266,7 @@ def analysis_pdf(analysis: dict, predictions: list[dict]) -> bytes:
         pdf.ln(5.4)
     if not rows:
         pdf.set_text_color(*MUTED)
-        pdf.cell(width, 7, "No rows stored for this analysis.", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.cell(width, 7, _latin1(tx["no_rows"]), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(4)
 
     # Recommended actions, one line per distinct action with the number of rows it applies to.
@@ -230,16 +277,17 @@ def analysis_pdf(analysis: dict, predictions: list[dict]) -> bytes:
     if actions:
         pdf.set_font("Helvetica", "B", 11)
         pdf.set_text_color(*INK)
-        pdf.cell(width, 6, "Recommended actions (decision support, not automated)", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+        pdf.cell(width, 6, _latin1(tx["actions"]), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         pdf.set_font("Helvetica", "", 9)
         for action, n in sorted(actions.items(), key=lambda kv: -kv[1]):
             pdf.set_text_color(*MUTED)
-            pdf.cell(16, 4.8, f"{n:,} row{'s' if n != 1 else ''}", new_x=XPos.RIGHT, new_y=YPos.TOP)
+            pdf.cell(18, 4.8, _latin1(tx["row"] if n == 1 else tx["rows"].format(n=f"{n:,}")),
+                     new_x=XPos.RIGHT, new_y=YPos.TOP)
             pdf.set_text_color(*INK)
-            pdf.multi_cell(width - 16, 4.8, _latin1(action), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            pdf.multi_cell(width - 18, 4.8, _latin1(action), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         pdf.ln(3)
 
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(*MUTED)
-    pdf.multi_cell(width, 4.6, DISCLAIMER)
+    pdf.multi_cell(width, 4.6, _latin1(tx["disclaimer"]))
     return bytes(pdf.output())

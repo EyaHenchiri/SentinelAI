@@ -5,7 +5,7 @@
 | Date | 2026-11-28 |
 | Branch | `feature/fullstack` (created from `origin/main`) |
 | Base commit | `3178bf4` Add SentinelAI project skeleton (status first committed in `68300ad`) |
-| Stage | Hybrid integration: Steps 0-3 done (verification passed); pull request next |
+| Stage | Hybrid integration verified (Steps 0-3); Step 6 English/French interface done; pull request next |
 
 ## What exists (scaffold from `3178bf4`)
 
@@ -506,6 +506,35 @@ SHAP explainer). Tests: **217 passed**.
 Backup copy (2026-11-28): `models/pipeline.joblib`, `models/v2/novelty_iforest.joblib` and
 `models/v2/pipeline_multiclass.joblib` copied (not moved) to `D:\sentinelai-models\` (`v2\` recreated);
 the three copies match their manifests.
+
+## Step 6: English / French interface (frontend; optional `lang` on exports)
+
+- `frontend/i18n.py`: one dictionary `{key: {"en": ..., "fr": ...}}` (254 keys) and `t(key, lang=None, **values)`.
+  Every visible text of the console goes through it: navigation, titles, sentences, KPIs, filters, table
+  headers, statuses, inspector, error cards, AI performance, History, About, the explainer boxes, chart
+  axes, legends and hover text. English by default.
+- Sidebar: Theme and Language (EN / FR) side by side; the language is kept in `st.session_state["lang"]`.
+- French terms: Score de détection, Activité inconnue suspecte – à vérifier, Attaque, Normal, Action
+  recommandée, Famille d'attaque. Kept in English: SHAP, F1, recall, FPR, KDDTest+, Hybrid; "threshold
+  (seuil)" the first time on each screen, then "seuil".
+- Left as the API wrote them (English): error details, `model_error`, recommended actions, SHAP `reason`
+  texts and `metrics.json`'s note; the card titles around them are translated. Streamlit's own upload box
+  text ("Drag and drop file here", "Browse files") cannot be translated in 1.41.
+- Exports: `GET /export/{id}?lang=en|fr` (optional, `en` by default, `422` otherwise; contract updated).
+  CSV header, PDF headings, KPI names and status names follow the language; the data does not change.
+- Fixed during the checks: Streamlit identifies a widget by its label and displayed options, so a
+  translated widget reset itself when the language changed (theme went back to Dark, the inspector back to
+  row 1). Widgets now have a fixed hidden label, one key per language, and their value is kept in
+  `session_state` to seed the other language. Checked in Edge: Light + FR keeps Light; the inspector keeps
+  its row (4 Attack, 3 Suspicious) across the switch. Also fixed: the French PDF legend overlapped (items
+  now sized to their text), "des Normal réelles" reworded.
+- Tests: **223 passed** (every key has en and fr with the same placeholders; every key used in `frontend/`
+  exists; French findings; French CSV/PDF; unknown `lang` -> 422). AppTest: Scan, AI performance, History,
+  About in English and French: 0 exceptions.
+- Screenshots (Edge headless, dark): Scan with `demo_replay.csv` in EN and FR (an Attack row and a
+  Suspicious row), AI performance in FR, the French PDF.
+- Not checked by a person in a browser: clicking EN / FR by hand (switched by script), the downloads in
+  French, the History page in French with a click on a row (checked with AppTest only).
 
 ## Contract decisions (agreed with Person 1)
 

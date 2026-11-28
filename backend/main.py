@@ -121,8 +121,15 @@ def history() -> list[HistoryItem]:
 
 
 @app.get("/export/{analysis_id}")
-def export_analysis(analysis_id: int, format: Literal["csv", "pdf"] = Query("csv")) -> Response:
-    """One analysis as CSV (every row) or as a 1-2 page PDF report. 404 if the id does not exist."""
+def export_analysis(
+    analysis_id: int,
+    format: Literal["csv", "pdf"] = Query("csv"),
+    lang: Literal["en", "fr"] = Query("en"),
+) -> Response:
+    """One analysis as CSV (every row) or as a 1-2 page PDF report, in English (default) or French.
+
+    404 if the id does not exist. lang only changes the file's headings and labels, never the data.
+    """
     analysis = database.get_analysis(analysis_id)
     if analysis is None:
         raise HTTPException(status_code=404, detail=f"Analysis {analysis_id} not found.")
@@ -130,8 +137,8 @@ def export_analysis(analysis_id: int, format: Literal["csv", "pdf"] = Query("csv
     name = f"sentinelai_analysis_{analysis_id}.{format}"
     headers = {"Content-Disposition": f'attachment; filename="{name}"'}
     if format == "csv":
-        return Response(export.analysis_csv(rows), media_type="text/csv; charset=utf-8", headers=headers)
-    return Response(export.analysis_pdf(analysis, rows), media_type="application/pdf", headers=headers)
+        return Response(export.analysis_csv(rows, lang), media_type="text/csv; charset=utf-8", headers=headers)
+    return Response(export.analysis_pdf(analysis, rows, lang), media_type="application/pdf", headers=headers)
 
 
 # TODO(Person 2): GET  /models

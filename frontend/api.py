@@ -56,10 +56,11 @@ def get_history() -> ApiResult:
     return _get("/history")
 
 
-def get_export(analysis_id: int, fmt: str) -> ApiResult:
-    """GET /export/{id}?format=csv|pdf. On success the file bytes are in .content."""
+def get_export(analysis_id: int, fmt: str, lang: str = "en") -> ApiResult:
+    """GET /export/{id}?format=csv|pdf&lang=en|fr. On success the file bytes are in .content."""
     try:
-        resp = requests.get(f"{api_url()}/export/{int(analysis_id)}", params={"format": fmt}, timeout=EXPORT_TIMEOUT)
+        resp = requests.get(f"{api_url()}/export/{int(analysis_id)}", params={"format": fmt, "lang": lang},
+                            timeout=EXPORT_TIMEOUT)
     except requests.Timeout:
         return ApiResult("timeout")
     except requests.RequestException:

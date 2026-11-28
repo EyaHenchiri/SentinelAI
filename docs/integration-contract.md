@@ -164,3 +164,6 @@ Returns the contents of `models/metrics.json`. `503` if the file is missing.
 ### `GET /export/{id}` (implemented)
 Query param `format=csv|pdf` (default `csv`). Returns the file for analysis `id`.
 `404` if `id` doesn't exist.
+Optional query param `lang=en|fr` (default `en`): language of the file's headings and labels only (CSV
+header, PDF titles, status names). The data never changes; texts written by the model (recommended
+actions) stay as they are. Any other value answers `422`.

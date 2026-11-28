@@ -575,3 +575,26 @@ def test_old_predictions_table_gets_the_new_columns(tmp_path, monkeypatch):
     stored = database.get_predictions(analysis_id)[0]
     assert stored["status"] == "suspicious_unknown" and stored["recommended_action"] == "Manual review"
     assert database.get_analysis(analysis_id)["model_mode"] == "hybrid"
+
+
+# --- exports in French (optional lang parameter) -------------------------------------------------
+
+
+def test_exports_follow_the_lang_parameter():
+    prediction.set_model(build_model(FakePipeline(), FAKE_CONFIG, SCHEMA), detector=FakeDetector())
+    analysis_id = post_csv(SAMPLE_BYTES, "fr.csv").json()["analysis_id"]
+    csv_fr = client.get(f"/export/{analysis_id}", params={"format": "csv", "lang": "fr"})
+    assert csv_fr.status_code == 200
+    lines = csv_fr.content.decode("utf-8").strip().split(chr(10))
+    assert lines[0] == "Ligne,Label,Statut,Score de détection,Score de risque,Famille d'attaque,Action recommandée"
+    assert lines[1].startswith("1,Attaque,Attaque,") and "Activité inconnue suspecte - à vérifier" in lines[3]
+    text = pdf_text(client.get(f"/export/{analysis_id}", params={"format": "pdf", "lang": "fr"}).content)
+    for needed in ("Rapport de détection d'intrusion", "Score de détection", "Famille d'attaque",
+                   "pas une probabilité calibrée"):
+        assert needed in text, needed
+    default = client.get(f"/export/{analysis_id}", params={"format": "csv"}).text  # no lang: English
+    assert default.startswith("Row,Label,Status,Detection score")
+
+
+def test_unknown_export_language_returns_422():
+    assert client.get("/export/1", params={"format": "csv", "lang": "de"}).status_code == 422

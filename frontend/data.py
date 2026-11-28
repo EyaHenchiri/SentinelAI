@@ -24,6 +24,6 @@ def history() -> api.ApiResult:
 
 
 @st.cache_data(ttl=600, show_spinner=False, max_entries=40)
-def export(analysis_id: int, fmt: str) -> api.ApiResult:
-    """A stored analysis never changes, so its files can be cached by id."""
-    return api.get_export(analysis_id, fmt)
+def export(analysis_id: int, fmt: str, lang: str = "en") -> api.ApiResult:
+    """A stored analysis never changes, so its files can be cached by id, format and language."""
+    return api.get_export(analysis_id, fmt, lang)

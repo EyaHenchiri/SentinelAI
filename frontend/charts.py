@@ -8,6 +8,7 @@ the data only (Attack red, Suspicious amber, Normal green, the threshold in the 
 import plotly.graph_objects as go
 
 import theme as t
+from i18n import t as tr
 
 
 def _layout(fig: go.Figure, mode: str, height: int, title: str = "") -> go.Figure:
@@ -31,6 +32,7 @@ def _legend(mode: str) -> dict:
 
 
 STATUS_SERIES = (("Normal", "normal"), ("Suspicious", "suspicious"), ("Attack", "attack"))  # (status, colour role)
+STATUS_KEY = {"Normal": "status.normal", "Suspicious": "status.suspicious", "Attack": "status.attack"}
 
 
 def connection_tape(rows: list[int], scores: list[float], statuses: list[str], threshold: float, mode: str) -> go.Figure:
@@ -45,16 +47,18 @@ def connection_tape(rows: list[int], scores: list[float], statuses: list[str], t
         idx = [i for i, s in enumerate(statuses) if s == status]
         if not idx:
             continue
+        name = tr(STATUS_KEY[status])
         fig.add_trace(go.Bar(
-            x=[rows[i] for i in idx], y=[scores[i] for i in idx], name=status, marker_color=p[role],
-            marker_line_width=0, hovertemplate="row %{x}<br>Detection score %{y:.3f}<extra>" + status + "</extra>",
+            x=[rows[i] for i in idx], y=[scores[i] for i in idx], name=name, marker_color=p[role], marker_line_width=0,
+            hovertemplate=tr("chart.hover_row") + " %{x}<br>" + tr("common.detection_score") + " %{y:.3f}<extra>"
+                          + name + "</extra>",
         ))
     fig.add_hline(y=threshold, line=dict(color=p["accent"], width=1, dash="dash"))
     fig.add_annotation(x=1, xref="paper", xanchor="left", xshift=6, y=threshold, yanchor="middle", showarrow=False,
                        text=f"{threshold:g}", font=dict(family=t.FONT_MONO, size=11, color=p["accent"]))
     n = max(rows) if rows else 1
     fig.update_layout(barmode="overlay", bargap=0.25 if len(rows) < 80 else 0, legend=_legend(mode))
-    fig.update_xaxes(title=dict(text="Row in file", standoff=6), range=[0.4, n + 0.6],
+    fig.update_xaxes(title=dict(text=tr("chart.row_in_file"), standoff=6), range=[0.4, n + 0.6],
                      tickformat=",d", nticks=8)
     fig.update_yaxes(range=[0, 1.05], tickvals=[0, 0.25, 0.5, 0.75, 1], tickformat=".2f", title=None)
     _layout(fig, mode, 300)
@@ -70,12 +74,14 @@ def score_histogram(scores: list[float], statuses: list[str], threshold: float, 
     for status, role in STATUS_SERIES:
         xs = [sc for sc, s in zip(scores, statuses) if s == status]
         if xs:
-            fig.add_trace(go.Histogram(x=xs, xbins=bins, name=status, marker_color=p[role],
-                                       hovertemplate="Detection score %{x}<br>%{y} rows<extra>" + status + "</extra>"))
+            name = tr(STATUS_KEY[status])
+            fig.add_trace(go.Histogram(x=xs, xbins=bins, name=name, marker_color=p[role],
+                                       hovertemplate=tr("common.detection_score") + " %{x}<br>%{y} "
+                                       + tr("chart.hover_rows") + "<extra>" + name + "</extra>"))
     fig.add_vline(x=threshold, line=dict(color=p["accent"], width=1, dash="dash"))
     fig.update_layout(barmode="stack", bargap=0.1, showlegend=False)  # same colours as the tape's legend
     fig.update_xaxes(range=[0, 1], tickvals=[0, 0.5, 1], tickformat=".1f", ticklabelstandoff=6,
-                     title=dict(text="Detection score", standoff=6))
+                     title=dict(text=tr("common.detection_score"), standoff=6))
     counts = [0] * 20
     for sc in scores:
         counts[min(int(float(sc) / 0.05), 19)] += 1
@@ -92,17 +98,17 @@ def confusion_heatmap(cells: dict[str, int], mode: str) -> go.Figure:
     p = t.palette(mode)
     z = [[cells["tn"], cells["fp"]], [cells["fn"], cells["tp"]]]
     names = [["TN", "FP"], ["FN", "TP"]]
-    meaning = [["correctly passed", "false alarm"], ["missed attack", "attack detected"]]
-    classes = ["Normal", "Attack"]
+    meaning = [[tr("cm.tn"), tr("cm.fp")], [tr("cm.fn"), tr("cm.tp")]]
+    classes = [tr("status.normal"), tr("status.attack")]
     fig = go.Figure(go.Heatmap(
         z=z, x=classes, y=classes, xgap=2, ygap=2, showscale=False,
         colorscale=[[0, p["heat_low"]], [1, p["heat_high"]]],
-        hovertemplate="Actual %{y}, predicted %{x}<br>%{z:,} connections<extra></extra>",
+        hovertemplate=tr("cm.hover", x="%{x}", y="%{y}") + "<br>%{z:,}<extra></extra>",
     ))
     for i, actual in enumerate(classes):
         row_total = sum(z[i])
         for j, predicted in enumerate(classes):
-            share = f"{100 * z[i][j] / row_total:.1f} % of actual {actual}" if row_total else ""
+            share = tr("cm.share", pct=f"{100 * z[i][j] / row_total:.1f}", cls=actual) if row_total else ""
             for text, size, color, shift in (
                 (f"{names[i][j]}  {meaning[i][j]}", 12, p["text"], 26),
                 (f"{z[i][j]:,}", 22, p["text"], 0),
@@ -110,9 +116,9 @@ def confusion_heatmap(cells: dict[str, int], mode: str) -> go.Figure:
             ):
                 fig.add_annotation(x=predicted, y=actual, text=text, showarrow=False, yshift=shift,
                                    font=dict(family=t.FONT_MONO, size=size, color=color))
-    fig.update_xaxes(title=dict(text="Predicted class", standoff=6), side="bottom",
+    fig.update_xaxes(title=dict(text=tr("cm.predicted"), standoff=6), side="bottom",
                      tickfont=dict(family=t.FONT_SANS, size=12, color=p["text"]))
-    fig.update_yaxes(title=dict(text="Actual class", standoff=6), autorange="reversed", showgrid=False,
+    fig.update_yaxes(title=dict(text=tr("cm.actual"), standoff=6), autorange="reversed", showgrid=False,
                      tickfont=dict(family=t.FONT_SANS, size=12, color=p["text"]))
     return _layout(fig, mode, 260)
 
@@ -123,7 +129,7 @@ def trend_line(labels: list[str], shares: list[float], mode: str) -> go.Figure:
     fig = go.Figure(go.Scatter(
         x=labels, y=shares, mode="lines+markers" if len(shares) < 12 else "lines",
         line=dict(color=p["accent"], width=2), marker=dict(size=6, color=p["accent"]),
-        hovertemplate="%{x}<br>%{y:.1f} % Attack<extra></extra>",
+        hovertemplate="%{x}<br>%{y:.1f} " + tr("hist.trend_hover") + "<extra></extra>",
     ))
     top = max(shares + [0])
     upper, step = next(((u, s) for u, s in ((10, 2), (25, 5), (60, 10), (100, 20)) if u > top), (100, 20))
