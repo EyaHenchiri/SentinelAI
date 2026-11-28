@@ -4,8 +4,8 @@
 |---|---|
 | Date | 2026-11-28 |
 | Branch | `feature/fullstack` (created from `origin/main`) |
-| Base commit | `3178bf4` Add SentinelAI project skeleton |
-| Stage | Step 1: inventory only, no app code changed |
+| Base commit | `3178bf4` Add SentinelAI project skeleton (status first committed in `68300ad`) |
+| Stage | Step 1: inventory + local environment set up, no app code changed |
 
 ## What exists (scaffold from `3178bf4`)
 
@@ -18,13 +18,35 @@
 | `frontend/app.py` | Streamlit landing page, calls `/health`, `API_URL` hardcoded | TODO: upload, table, totals, Plotly, alerts, history, export, replay |
 | `tests/test_api.py` | 1 test: `GET /health` shape | TODO: `/predict` tests |
 
-## Verification results
+## Environment
 
-**Not run.** There is no working Python interpreter on this PC: the `py` launcher still lists
-`C:\Program Files\Python312\python.exe`, but that file no longer exists, and `python` resolves to
-the Microsoft Store stub. So `.venv` was not created, `requirements.txt` was not installed, and
-`pytest`, `uvicorn` + `GET /health` and the `frontend/app.py` parse check have not been run.
-Next action: install Python 3.11 (the project target), then rerun these checks and update this file.
+- Python **3.11.9** (installed with `winget install -e --id Python.Python.3.11 --source winget`),
+  virtualenv in `.venv/` (git-ignored), `pip install -r requirements.txt` OK, `pip check` clean.
+- Installed versions (all match `requirements.txt`):
+
+| Package | Version |
+|---|---|
+| fastapi | 0.115.6 |
+| uvicorn | 0.32.1 |
+| streamlit | 1.41.1 |
+| plotly | 5.24.1 |
+| pandas | 2.2.3 |
+| scikit-learn | 1.5.2 |
+| xgboost | 2.1.3 |
+| joblib | 1.4.2 |
+| pytest | 8.3.4 |
+
+- Machine note: Avast Web/Mail Shield intercepts HTTPS, so pip failed with
+  `CERTIFICATE_VERIFY_FAILED`. Fix used: export the "Avast Web/Mail Shield Root" certificate from
+  the Windows store to a PEM file and run `pip install --cert <file> ...`. TLS checks stay on.
+
+## Verification results (2026-11-28, Python 3.11.9)
+
+| Check | Result |
+|---|---|
+| `python -m pytest -q` | `4 passed, 1 warning` (warning: starlette/anyio `DeprecationWarning`, harmless) |
+| `uvicorn backend.main:app` + `curl /health` | HTTP 200 `{"status":"ok","version":"0.1.0","model_loaded":false}`; server stopped after |
+| `frontend/app.py` parse (`ast.parse`) | OK |
 
 ## Contract decisions (agreed with Person 1)
 
@@ -42,10 +64,21 @@ All fields match the contract (`HealthResponse`, `PredictionItem`, `PredictionSu
 `PredictResponse`, `ModelInfo`, `HistoryItem`). Gaps to handle later, not fixed here:
 
 1. No range checks: `attack_probability` (0..1) and `risk_score` (0..100) are plain `float` / `int`.
-2. The contract does not define the body of a 422 ("list of problems") or a 503 error. We need to
-   agree on a shape (proposal: FastAPI `{"detail": [...]}`).
+2. The contract does not define the body of a 422 ("list of problems") or a 503 error. See the
+   proposal below.
 3. `GET /metrics` returns raw `metrics.json`, so there is no Pydantic model. Fine, because Person 1
    adds extra keys (`threshold`, `family_recall`, `kddtest_21`, `sample_count`).
+
+## Error format: proposal (to confirm with Person 1)
+
+Keep FastAPI's default error body `{"detail": ...}`:
+
+- **422** (invalid CSV): `detail` is a **list of problems**, one human-readable message per
+  problem (missing column, wrong type, empty file, ...).
+- **503** (model not loaded): `detail` is a single message saying what is missing and how to fix it.
+
+`docs/integration-contract.md` is **not** changed yet. Once Person 1 agrees, update the contract
+in its own commit.
 
 ## Dependencies on Person 1
 
