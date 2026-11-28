@@ -31,7 +31,24 @@ v1 is unchanged: hashes were checked before every load, and `train_v2` was verif
 Reproduce v2: `python -m ml.train_v2; python -m ml.generalization; python -m ml.novelty; python -m ml.explain; python -m ml.report`.
 `python -m ml.evaluate_v2` has already been run and refuses to run again (pre-registered single run).
 
-Tests: `python -m pytest -q` -> 61 passed (2026-11-28).
+Tests: `python -m pytest -q` -> 68 passed (2026-11-28).
+
+**ML code freeze (2026-11-28).** No new ML features after this point. Only bug fixes, each documented here.
+
+Demo and slides:
+- `data/demo_replay.csv` (18 rows): a replay of a public dataset (KDDTest+), with rows selected for the
+  demonstration. It is **display only and is not an evaluation**. It contains 6 normal rows, 6 detected
+  attacks, 3 suspicious rows that are real attacks, 1 suspicious false alarm, and 2 missed R2L attacks
+  (snmpgetattack, warezmaster) as an honest failure.
+- The ground truth and the reason each row was selected are in `data/demo_replay_labels.csv`. The
+  expected output with SHAP for every row is in `models/v2/demo_replay_expected.json`. Rebuild with
+  `python -m ml.demo_replay`.
+- Slide numbers are in `docs/slides_numbers.md`, generated with their sources by `python -m ml.report`.
+
+Safety switch: `SENTINEL_NOVELTY=0` means v1 only. In that mode the Isolation Forest is not loaded,
+`anomaly_score` is null and no row is "suspicious". `SENTINEL_NOVELTY=1` (the default) means hybrid.
+To change mode, set the variable and restart the API. `label` and `attack_probability` are identical
+in both modes (this is tested).
 
 ### Integration guide for Person 2 (optional, additive: nothing breaks if ignored)
 
