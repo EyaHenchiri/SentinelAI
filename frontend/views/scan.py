@@ -16,6 +16,7 @@ import streamlit as st
 import api
 import charts
 import data
+import demos
 import styles as ui
 import theme as t
 import utils
@@ -64,6 +65,7 @@ def render() -> None:
                               f"<p>{escape(reason)}</p><p>{escape(tr('mode.notice_body'))}</p>"))
 
     _upload_panel()
+    _demo_panel()
     _error_panel(error)
     if scan:
         _results(scan)
@@ -89,6 +91,22 @@ def _upload_panel() -> None:
     if clicked and uploaded is not None:
         _analyze(uploaded.name, uploaded.getvalue())
         st.rerun()  # redraw the title row with the new finding
+
+
+def _demo_panel() -> None:
+    """One button per entry of demos.DEMO_DATASETS; a click scans the file through the API."""
+    ui.html(ui.section(tr("demo.title"), tr("demo.sub")))
+    columns = st.columns(3, gap="medium")
+    clicked = None
+    for i, entry in enumerate(demos.DEMO_DATASETS):
+        with columns[i % 3]:
+            with st.container(key=f"sx-demo-{entry['kind']}-{entry['key']}"):
+                if st.button(tr(f"demo.{entry['key']}.label"), use_container_width=True):
+                    clicked = entry
+                st.caption(tr(f"demo.{entry['key']}.desc"))
+    if clicked is not None:
+        _analyze(*demos.dataset_bytes(clicked))
+        st.rerun()
 
 
 def _analyze(filename: str, raw: bytes) -> None:

@@ -491,3 +491,20 @@ def test_findings_in_french():
     assert utils.mode_info({"model_loaded": True, "model_mode": "v1_fallback"}, "fr")[0] == "Repli v1"
     assert utils.source_text("both", "fr") == "XGBoost et Isolation Forest"
     assert utils.fmt_pct(None, lang="fr") == "Pas encore calculé"
+
+
+
+# --- demo datasets ---------------------------------------------------------------------------------
+
+from frontend import demos
+
+
+def test_every_demo_dataset_exists_and_has_text():
+    for entry in demos.DEMO_DATASETS:
+        if entry.get("generate") == "too_large":
+            name, raw = demos.dataset_bytes(entry)
+            assert len(raw) > 10 * 1024 * 1024, "the generated file must exceed the API's 10 MB limit"
+        else:
+            assert (demos.PROJECT_ROOT / entry["path"]).is_file(), entry["path"]
+        for part in ("label", "desc"):
+            assert f"demo.{entry['key']}.{part}" in i18n.STRINGS

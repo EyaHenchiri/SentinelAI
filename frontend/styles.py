@@ -279,6 +279,11 @@ button:active:not(:disabled) {{ transform: scale(0.97); }}
 [data-testid="stDataFrame"] {{ border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }}
 .stCaption, [data-testid="stCaptionContainer"] {{ color: var(--muted) !important; }}
 [data-testid="stWidgetLabel"] p {{ color: var(--muted); font-size: 13px; }}
+/* Demo dataset buttons: error tests get a dashed attack-coloured edge (and say so in their text) */
+[class*="st-key-sx-demo-error"] button {{ border-style: dashed !important; border-color: var(--attack) !important; }}
+[class*="st-key-sx-demo-error"] button p {{ color: var(--attack) !important; }}
+[class*="st-key-sx-demo-"] button p {{ white-space: normal !important; text-align: left; }}
+[class*="st-key-sx-demo-"] button {{ border-radius: var(--radius) !important; justify-content: flex-start; min-height: 44px; }}
 .stApp p.sx-wlabel {{ color: var(--muted); font-size: 13px; margin: 0 0 -6px; }}
 
 /* Keyboard focus stays visible */
