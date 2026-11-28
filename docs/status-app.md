@@ -5,7 +5,7 @@
 | Date | 2026-11-28 |
 | Branch | `feature/fullstack` (created from `origin/main`) |
 | Base commit | `3178bf4` Add SentinelAI project skeleton (status first committed in `68300ad`) |
-| Stage | Hybrid integration: Steps 0, 1 (backend) and 2 (dashboard) done; Step 3 (verification) next |
+| Stage | Hybrid integration: Steps 0-3 done (verification passed); pull request next |
 
 ## What exists (scaffold from `3178bf4`)
 
@@ -470,6 +470,43 @@ UI wording agreed: "Detection score" (not "Attack score", never "probability") a
   table filters by hand, the downloads, a real `v1_fallback` API (`D:\sentinelai-models` no longer has
   `pipeline.joblib`, so that API had no model; the fallback display was checked with AppTest).
 
+### Step 3: verification before the demo (2026-11-28)
+
+Live over HTTP on two real APIs (`SENTINEL_NOVELTY=1` and `=0`, real model files, `data/demo_replay.csv`),
+compared with `models/v2/demo_replay_expected.json`, plus `tests/test_demo_replay.py` (8 tests, skipped
+when the model files are absent; nothing under `ml/` or `models/` is touched).
+
+| Check | Expected | Actual | |
+|---|---|---|---|
+| Rows | 18, in order 0 to 17 | 18, 0 to 17 | OK |
+| Suspicious rows (hybrid) | exactly 4 (rows 2, 9, 14, 16 in the expected file) | 4: rows 2, 9, 14, 16 | OK |
+| `label` vs expected | identical | identical (18/18) | OK |
+| `attack_probability` vs expected | identical within 1e-9 | max difference 0.0 | OK |
+| `risk_score` vs expected | identical | identical (18/18) | OK |
+| status, family, source, action vs expected | identical | identical (18/18) | OK |
+| `top_features` with `reason` | filled | 10/10 alerts explained, every `reason` filled, equal to the expected file | OK |
+| `/health` hybrid | `model_mode: hybrid` | `hybrid`, `model_error: null` | OK |
+| v1 only: suspicious rows | 0 | 0 (`novelty_enabled: false`, `anomaly_score: null`) | OK |
+| v1 only: `label` and `attack_probability` vs hybrid | identical | identical (18/18, exact) | OK |
+| Renamed column (`src_bytes` -> `source_bytes`) | 422 | 422, problem names `src_bytes` | OK |
+| Empty file | 422 | 422 | OK |
+| File over 10 MB (10.0 MB of demo rows) | 413 | 413 | OK |
+| `pipeline.joblib` absent (temporary `MODELS_DIR`) | 503, `/health` `model_loaded: false` | 503, `model_loaded: false`, `model_error` names the missing file | OK |
+| `/predict` time, hybrid (5 runs, after a warm-up) | measure | median **232 ms** (227-236) | - |
+| `/predict` time, v1 only (5 runs, after a warm-up) | measure | median **204 ms** (198-205) | - |
+
+Known difference, by design: the expected file holds SHAP for all 18 rows (`ml/demo_replay.py` explains
+every row, including the 2 missed R2L attacks), while the API, through `HybridDetector.analyze`, explains
+the alerts only. Normal rows, including the 2 missed attacks, have `top_features: null` in the dashboard.
+Showing SHAP for them would need Person 1's agreement (the ML code is frozen).
+
+Timing is measured over HTTP on the local machine, after one warm-up call (the first call also loads the
+SHAP explainer). Tests: **217 passed**.
+
+Backup copy (2026-11-28): `models/pipeline.joblib`, `models/v2/novelty_iforest.joblib` and
+`models/v2/pipeline_multiclass.joblib` copied (not moved) to `D:\sentinelai-models\` (`v2\` recreated);
+the three copies match their manifests.
+
 ## Contract decisions (agreed with Person 1)
 
 - `docs/integration-contract.md` is the only reference. The "proposed v1" sections in
@@ -521,6 +558,6 @@ Person 1 built the pipeline with scikit-learn 1.5.2, xgboost 2.1.3 and joblib 1.
 ## Next step
 
 1. Agree with Person 1 on `requirements.txt`: `fpdf2==2.8.3` and `pyarrow==18.1.0` (prepared, not committed).
-2. Step 3: verification against `models/v2/demo_replay_expected.json`, error cases, response times.
+2. Step 4: pull request from `feature/fullstack` (waiting for approval).
 3. Agree with Person 1 on adding `trained_at` and `sha256` to `GET /health` (model card).
 4. Ask Person 1 for expected scores on `data/sample.csv` to do a real score parity check.
