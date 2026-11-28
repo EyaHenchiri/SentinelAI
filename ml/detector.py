@@ -10,6 +10,11 @@ Backward compatibility: every row keeps the contract keys row, label, attack_pro
 risk_score, attack_category, top_features. "label" is still the frozen v1 decision
 (score >= 0.4), so the existing API behaviour does not change. New keys are optional.
 
+Safety switch: environment variable SENTINEL_NOVELTY (read when HybridDetector is created).
+- "1" (default): hybrid mode, v1 XGBoost + Isolation Forest.
+- "0": v1 only. The Isolation Forest is not loaded, anomaly_score is null and no row is
+  ever "suspicious_unknown". Set it and restart the API; no code change needed.
+
 Statuses:
 - normal_activity     : v1 says Normal and the traffic is not unusual.
 - detected_attack     : v1 XGBoost says Attack (score >= 0.4).
@@ -19,6 +24,7 @@ Statuses:
 """
 
 import json
+import os
 
 import numpy as np
 import pandas as pd
@@ -73,18 +79,34 @@ def row_decision(xgb_flag: bool, anomalous: bool, family: str | None) -> dict:
             "detection_source": detection_source(xgb_flag, anomalous), "recommended_action": action}
 
 
+NOVELTY_ENV = "SENTINEL_NOVELTY"
+
+
+def novelty_enabled_from_env() -> bool:
+    """SENTINEL_NOVELTY: 1/true/on (default) or 0/false/off. Anything else is an error."""
+    value = os.environ.get(NOVELTY_ENV, "1").strip().lower()
+    if value in {"1", "true", "on", "yes"}:
+        return True
+    if value in {"0", "false", "off", "no"}:
+        return False
+    raise ValueError(f"{NOVELTY_ENV} must be 0 or 1, got {value!r}")
+
+
 class HybridDetector:
     """Frozen v1 XGBoost + Isolation Forest + multiclass family + optional SHAP."""
 
-    def __init__(self):
+    def __init__(self, novelty: bool | None = None):
         from ml.evaluate_v2 import load_verified
         from ml.novelty import IFOREST_PATH, NOVELTY_CONFIG_PATH
         from ml.train_v2 import load_v1_frozen
 
+        self.novelty_enabled = novelty_enabled_from_env() if novelty is None else bool(novelty)
         self.v1, self.threshold, self.v1_sha256 = load_v1_frozen()
-        cfg = json.loads(NOVELTY_CONFIG_PATH.read_text())
-        self.iforest = load_verified(IFOREST_PATH, cfg["iforest_sha256"])
-        self.novelty_threshold = float(cfg["novelty_threshold"])
+        self.iforest, self.novelty_threshold = None, None
+        if self.novelty_enabled:
+            cfg = json.loads(NOVELTY_CONFIG_PATH.read_text())
+            self.iforest = load_verified(IFOREST_PATH, cfg["iforest_sha256"])
+            self.novelty_threshold = float(cfg["novelty_threshold"])
         manifest = json.loads((V2_DIR / "manifest.json").read_text())
         self.multiclass = load_verified(V2_DIR / "pipeline_multiclass.joblib",
                                         manifest["artifacts"]["multiclass"]["sha256"])
@@ -98,8 +120,12 @@ class HybridDetector:
         X = X[FEATURE_COLUMNS]
         scores = attack_scores(self.v1, X)
         xgb_flag = apply_threshold(scores, self.threshold).astype(bool)
-        novelty = novelty_scores(self.iforest, X)
-        anomalous = novelty > self.novelty_threshold
+        if self.novelty_enabled:
+            novelty = novelty_scores(self.iforest, X)
+            anomalous = novelty > self.novelty_threshold
+        else:
+            novelty = [None] * len(X)
+            anomalous = np.zeros(len(X), dtype=bool)
         family = np.array(FAMILIES)[self.multiclass.predict_proba(X).argmax(axis=1)]
 
         rows = []
@@ -113,7 +139,9 @@ class HybridDetector:
                 "attack_category": d["attack_category"],
                 "top_features": None,
                 "status": d["status"], "status_label": d["status_label"],
-                "anomaly_score": float(novelty[i]), "anomaly_threshold": self.novelty_threshold,
+                "anomaly_score": None if novelty[i] is None else float(novelty[i]),
+                "anomaly_threshold": self.novelty_threshold,
+                "novelty_enabled": self.novelty_enabled,
                 "detection_source": d["detection_source"],
                 "recommended_action": d["recommended_action"],
             })
