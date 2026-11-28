@@ -5,7 +5,7 @@
 | Date | 2026-11-28 |
 | Branch | `feature/fullstack` (created from `origin/main`) |
 | Base commit | `3178bf4` Add SentinelAI project skeleton (status first committed in `68300ad`) |
-| Stage | Step 1: inventory + local environment set up, no app code changed |
+| Stage | Step 2: CSV validation done (not yet wired to `/predict`) |
 
 ## What exists (scaffold from `3178bf4`)
 
@@ -47,6 +47,49 @@
 | `python -m pytest -q` | `4 passed, 1 warning` (warning: starlette/anyio `DeprecationWarning`, harmless) |
 | `uvicorn backend.main:app` + `curl /health` | HTTP 200 `{"status":"ok","version":"0.1.0","model_loaded":false}`; server stopped after |
 | `frontend/app.py` parse (`ast.parse`) | OK |
+
+## Step 2: CSV validation (`backend/csv_validation.py`)
+
+`validate_csv(raw_bytes, schema) -> DataFrame`. All names and dtypes come from `schema.json`.
+It returns the 41 features in schema order (int64 / float64 / str); `label` and `difficulty`
+are dropped. Errors:
+
+| Exception | HTTP | `detail` |
+|---|---|---|
+| `FileTooLargeError` | 413 | message (string) |
+| `CSVValidationError` | 422 | list of problems (strings) |
+
+Checks, in order (structural problems stop before value checks):
+
+1. Size > `MAX_UPLOAD_MB` (env, default 10) -> 413.
+2. Empty file; not UTF-8 (a UTF-8 BOM is accepted); NUL bytes.
+3. Raw header read with `csv` **before** pandas: duplicate, missing and unexpected columns
+   (only `label` / `difficulty` are tolerated).
+4. Unreadable CSV (e.g. a row with too many fields); header only; > `MAX_ROWS` (env, default 50000) -> 422.
+5. Per column: empty / `NaN` / `null` / `None` / `NA`; not a number; infinite;
+   `int` = whole number >= 0 (`3.0` accepted); `*_rate` within [0, 1]; `category` non-empty
+   (unknown categories accepted).
+
+Error messages name the column and list at most 5 rows (`+N more`). Rows are 0-based data
+rows, the same numbering as `row` in `/predict`.
+
+Not done yet: the endpoint must read the upload with a bounded read (max + 1 bytes), so a huge
+file is never fully loaded into memory. That belongs to `POST /predict`.
+
+Fixtures: `tests/fixtures/schema.json` and `tests/fixtures/sample.csv` are copies of Person 1's
+`models/schema.json` / `data/sample.csv` from `origin/feature/ai-ml` (`6c00ff4`). If Person 1
+changes the schema, refresh them. `sample.csv` is added with `git add -f`, because `.gitignore`
+(a shared file) ignores `*.csv`.
+
+### Step 2 results (2026-11-28, Python 3.11.9)
+
+| Check | Result |
+|---|---|
+| `python -m pytest -q` | `36 passed, 1 warning` (32 new in `tests/test_csv_validation.py`, same harmless warning) |
+| 50,000-row CSV (6.5 MB, sample repeated) | validated in 2.25 s on this PC |
+
+The tests caught one bug before commit: `inf` in an `int` column crashed the int cast instead
+of returning a 422. It is fixed, and `test_infinite_values` now covers it.
 
 ## Contract decisions (agreed with Person 1)
 
@@ -96,5 +139,5 @@ Person 1 built the pipeline with scikit-learn 1.5.2, xgboost 2.1.3 and joblib 1.
 
 ## Next step
 
-CSV validation + `POST /predict`, tested with an injected fake predictor. The fake is used **only
+`POST /predict`: bounded upload read, `validate_csv`, then `predict()`, tested with an injected fake predictor. The fake is used **only
 in tests**, never as a runtime fallback: if the model is missing, the API returns 503.
