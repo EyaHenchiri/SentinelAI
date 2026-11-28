@@ -13,7 +13,6 @@ import re
 import pandas as pd
 
 ATTACK, NORMAL = "Attack", "Normal"
-LABEL_BADGE = {ATTACK: "🔴 Attack", NORMAL: "🟢 Normal"}  # color + text, never color alone
 IGNORED_COLUMNS = ("label", "difficulty")
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
@@ -75,11 +74,11 @@ def _aligned(predictions: list[dict], features: pd.DataFrame | None) -> bool:
 
 
 def build_results_table(predictions: list[dict], features: pd.DataFrame | None = None) -> pd.DataFrame:
-    """One line per connection: Row (from 1), Label badge, Attack score, Risk score, key features."""
+    """One line per connection: Row (from 1), Label, Attack score, Risk score, key features."""
     table = pd.DataFrame(
         {
             "Row": [p["row"] + 1 for p in predictions],
-            "Label": [LABEL_BADGE[p["label"]] for p in predictions],
+            "Label": [p["label"] for p in predictions],  # the word itself: no colour-only cue
             "Attack score": [float(p["attack_probability"]) for p in predictions],
             "Risk score": [int(p["risk_score"]) for p in predictions],
         }
@@ -94,7 +93,7 @@ def build_results_table(predictions: list[dict], features: pd.DataFrame | None =
 def filter_and_sort(table: pd.DataFrame, label: str = "All", sort: str = "score") -> pd.DataFrame:
     """label: "All" | "Attack" | "Normal". sort: "score" (highest first) or "row"."""
     if label in (ATTACK, NORMAL):
-        table = table[table["Label"] == LABEL_BADGE[label]]
+        table = table[table["Label"] == label]
     if sort == "score":
         table = table.sort_values(["Attack score", "Row"], ascending=[False, True])
     else:
@@ -268,14 +267,6 @@ def model_mismatch(metrics: dict, last_response: dict | None) -> str | None:
     return None
 
 
-def gauge_band(pct: float, bands: list[tuple[float, str, str]]) -> tuple[float, str, str]:
-    """First band whose upper bound is above pct (the last band catches everything else)."""
-    for band in bands:
-        if pct < band[0]:
-            return band
-    return bands[-1]
-
-
 # --- errors -------------------------------------------------------------------
 
 _ROWS_RE = re.compile(r"at rows (\d+(?:, \d+)*)")
@@ -300,30 +291,90 @@ def humanize_errors(detail: object) -> list[str]:
     return lines
 
 
-# --- export -------------------------------------------------------------------
+# --- scan overview -----------------------------------------------------------------
 
 
-def sanitize_cell(value: object) -> object:
-    """Prefix text that a spreadsheet would run as a formula (CSV/formula injection)."""
-    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
-        return "'" + value
-    return value
+def tape_points(predictions: list[dict], max_points: int = 1500) -> tuple[list[int], list[float], list[str]]:
+    """Rows (from 1), scores and labels for the connection tape, in file order.
+
+    Above max_points rows, each bucket of consecutive rows keeps its highest-scoring row, so no
+    Attack row can disappear from the picture.
+    """
+    ordered = sorted(predictions, key=lambda p: p["row"])
+    if len(ordered) > max_points:
+        size = math.ceil(len(ordered) / max_points)
+        ordered = [max(ordered[i : i + size], key=lambda p: p["attack_probability"])
+                   for i in range(0, len(ordered), size)]
+    return ([p["row"] + 1 for p in ordered], [float(p["attack_probability"]) for p in ordered],
+            [p["label"] for p in ordered])
 
 
-def export_results_csv(predictions: list[dict], features: pd.DataFrame | None = None) -> bytes:
-    """Results + uploaded features as UTF-8 CSV, safe to open in Excel."""
-    out = pd.DataFrame(
-        {
-            "row_number": [p["row"] + 1 for p in predictions],
-            "label": [p["label"] for p in predictions],
-            "attack_score": [float(p["attack_probability"]) for p in predictions],
-            "risk_score": [int(p["risk_score"]) for p in predictions],
-        }
-    )
-    if _aligned(predictions, features):
-        out = pd.concat([out, features.reset_index(drop=True)], axis=1)
-    for col in out.columns:
-        if out[col].dtype == object:
-            out[col] = out[col].map(sanitize_cell)
-    out.columns = [sanitize_cell(str(c)) for c in out.columns]
-    return out.to_csv(index=False).encode("utf-8")
+def scan_finding(kpis: dict, filename: str, threshold: float) -> str:
+    """One plain sentence that answers the Scan screen's question."""
+    total, attack = kpis["total"], kpis["attack"]
+    if total == 0:
+        return f"{filename} has no rows to score."
+    if attack == 0:
+        return f"No connection in {filename} reached the {threshold:g} threshold: all {total:,} look Normal."
+    return (f"{attack:,} of {total:,} connections in {filename} scored at or above the {threshold:g} threshold "
+            f"({kpis['attack_pct']:.1f} %).")
+
+
+# --- history (GET /history) -----------------------------------------------------------
+
+
+def history_table(items: list[dict]) -> pd.DataFrame:
+    """Newest first, as the API returns it. Attack share computed from the two counts shown."""
+    rows = []
+    for it in items:
+        total, attack = int(it["total"]), int(it["attack"])
+        rows.append({
+            "Scan": int(it["id"]),
+            "Date (UTC)": str(it["created_at"]).replace("T", " ").replace("Z", "")[:16],
+            "File": str(it["filename"]),
+            "Connections": total,
+            "Attack": attack,
+            "Attack share": round(100.0 * attack / total, 1) if total else 0.0,
+        })
+    columns = ["Scan", "Date (UTC)", "File", "Connections", "Attack", "Attack share"]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def trend_points(items: list[dict]) -> tuple[list[str], list[float]]:
+    """Oldest to newest: '#id' labels and the share of Attack rows in %."""
+    ordered = sorted(items, key=lambda it: int(it["id"]))
+    shares = [100.0 * int(it["attack"]) / int(it["total"]) if int(it["total"]) else 0.0 for it in ordered]
+    return [f"#{int(it['id'])}" for it in ordered], shares
+
+
+def history_finding(items: list[dict]) -> str:
+    if not items:
+        return "No scans yet. Run one on the Scan page and it appears here."
+    latest = items[0]
+    total, attack = int(latest["total"]), int(latest["attack"])
+    share = 100.0 * attack / total if total else 0.0
+    n = len(items)
+    return (f"{n:,} scan{'s' if n != 1 else ''} stored. The latest, {latest['filename']}, "
+            f"had {attack:,} Attack rows of {total:,} ({share:.1f} %).")
+
+
+# --- stress test (KDDTest-21) -----------------------------------------------------------
+
+
+def stress_metrics(metrics: dict) -> dict | None:
+    """KDDTest-21 metrics if metrics.json has them, else None. Missing keys come back as None."""
+    block = metrics.get("kddtest_21")
+    if not isinstance(block, dict):
+        return None
+    out = {k: block.get(k) for k in METRIC_KEYS}
+    out["sample_count"] = block.get("sample_count")
+    return out
+
+
+def performance_finding(metrics: dict) -> str:
+    b = binary_metrics(metrics)
+    model = model_display_name(metrics.get("selected_model", "the model"))
+    if not (is_number(b["recall"]) and is_number(b["false_positive_rate"])):
+        return f"{model} has not been evaluated on the independent test set yet."
+    return (f"On KDDTest+, the frozen {model} catches {fmt_pct(b['recall'])} of attacks "
+            f"and flags {fmt_pct(b['false_positive_rate'], 2)} of normal connections by mistake.")

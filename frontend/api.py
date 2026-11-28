@@ -14,6 +14,7 @@ import requests
 DEFAULT_API_URL = "http://127.0.0.1:8000"
 HEALTH_TIMEOUT = 3  # seconds
 PREDICT_TIMEOUT = (5, 180)  # (connect, read) seconds: a 50,000-row scan can take a while
+EXPORT_TIMEOUT = (3, 60)  # a PDF of a large scan takes a few seconds
 
 
 def api_url() -> str:
@@ -22,12 +23,13 @@ def api_url() -> str:
 
 @dataclass
 class ApiResult:
-    """kind: ok | invalid (422) | too_large (413) | no_model (503) | offline | timeout | error"""
+    """kind: ok | invalid (422) | too_large (413) | no_model (503) | not_found (404) | offline | timeout | error"""
 
     kind: str
-    data: dict = field(default_factory=dict)
+    data: dict | list = field(default_factory=dict)
     detail: object = None
     status: int | None = None
+    content: bytes = b""  # raw body of a file download (GET /export)
 
 
 def _get(path: str) -> ApiResult:
@@ -49,6 +51,24 @@ def get_metrics() -> ApiResult:
     return _get("/metrics")
 
 
+def get_history() -> ApiResult:
+    """GET /history: list of {id, created_at, filename, total, attack}, newest first."""
+    return _get("/history")
+
+
+def get_export(analysis_id: int, fmt: str) -> ApiResult:
+    """GET /export/{id}?format=csv|pdf. On success the file bytes are in .content."""
+    try:
+        resp = requests.get(f"{api_url()}/export/{int(analysis_id)}", params={"format": fmt}, timeout=EXPORT_TIMEOUT)
+    except requests.Timeout:
+        return ApiResult("timeout")
+    except requests.RequestException:
+        return ApiResult("offline")
+    if resp.status_code == 200:
+        return ApiResult("ok", status=200, content=resp.content)
+    return classify_response(resp.status_code, resp)
+
+
 def post_predict(filename: str, raw_bytes: bytes) -> ApiResult:
     try:
         resp = requests.post(
@@ -66,7 +86,7 @@ def post_predict(filename: str, raw_bytes: bytes) -> ApiResult:
 def classify_response(status: int, resp: requests.Response) -> ApiResult:
     if status == 200:
         return ApiResult("ok", data=resp.json(), status=status)
-    kind = {422: "invalid", 413: "too_large", 503: "no_model"}.get(status, "error")
+    kind = {422: "invalid", 413: "too_large", 503: "no_model", 404: "not_found"}.get(status, "error")
     return ApiResult(kind, status=status, detail=_detail(resp))
 
 

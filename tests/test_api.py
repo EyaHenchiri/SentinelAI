@@ -292,3 +292,111 @@ def test_metrics_is_read_again_after_the_file_changes(tmp_path, monkeypatch):
     assert client.get("/metrics").json()["selected_model"] == "FAKE-a"
     path.write_text(json.dumps({"selected_model": "FAKE-b"}), encoding="utf-8")
     assert client.get("/metrics").json()["selected_model"] == "FAKE-b"
+
+
+# --- GET /history and GET /export/{id} ---------------------------------------------------
+
+
+def test_history_lists_analyses_newest_first_with_contract_fields():
+    inject_fake()
+    first = post_csv(SAMPLE_BYTES, "first.csv").json()["analysis_id"]
+    second = post_csv(SAMPLE_BYTES, "second.csv").json()["analysis_id"]
+    items = client.get("/history").json()
+    assert [i["id"] for i in items] == [second, first]
+    assert set(items[0]) == {"id", "created_at", "filename", "total", "attack"}
+    assert items[0]["filename"] == "second.csv"
+    assert items[0]["total"] == N_ROWS
+    assert items[0]["attack"] == EXPECTED_LABELS.count("Attack")
+
+
+def test_history_is_empty_before_any_scan():
+    assert client.get("/history").json() == []
+
+
+def test_predict_stores_every_row():
+    inject_fake()
+    analysis_id = post_csv(SAMPLE_BYTES).json()["analysis_id"]
+    from backend import database
+    rows = database.get_predictions(analysis_id)
+    assert [r["row"] for r in rows] == list(range(N_ROWS))
+    assert [r["label"] for r in rows] == EXPECTED_LABELS
+    assert rows[3]["attack_probability"] == 1.0 and rows[3]["risk_score"] == 100
+
+
+def test_export_csv_has_every_row_numbered_from_one():
+    inject_fake()
+    analysis_id = post_csv(SAMPLE_BYTES).json()["analysis_id"]
+    resp = client.get(f"/export/{analysis_id}", params={"format": "csv"})
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/csv")
+    assert f"sentinelai_analysis_{analysis_id}.csv" in resp.headers["content-disposition"]
+    lines = resp.text.strip().split("\n")
+    assert lines[0] == "row,label,attack_score,risk_score"
+    assert len(lines) == N_ROWS + 1
+    assert lines[1] == f"1,{EXPECTED_LABELS[0]},{FAKE_SCORES[0]:.6f},{round(FAKE_SCORES[0] * 100)}"
+    assert lines[-1].startswith(f"{N_ROWS},")
+
+
+def test_export_defaults_to_csv():
+    inject_fake()
+    analysis_id = post_csv(SAMPLE_BYTES).json()["analysis_id"]
+    assert client.get(f"/export/{analysis_id}").headers["content-type"].startswith("text/csv")
+
+
+def test_export_pdf_is_a_pdf_with_the_disclaimer():
+    inject_fake()
+    analysis_id = post_csv(SAMPLE_BYTES, "report.csv").json()["analysis_id"]
+    resp = client.get(f"/export/{analysis_id}", params={"format": "pdf"})
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+    assert resp.content.startswith(b"%PDF")
+    text = pdf_text(resp.content)
+    assert "report.csv" in text and "not a calibrated probability" in text
+    assert "Top 20 connections by Attack score" in text
+    import re
+    assert resp.content.count(b"/Type /Page") - resp.content.count(b"/Type /Pages") == 1  # 20 rows fit on one A4 page
+
+
+def pdf_text(raw: bytes) -> str:
+    """Text drawing commands of a PDF (its content streams, inflated with zlib from the stdlib)."""
+    import re
+    import zlib
+    out = []
+    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", raw, re.S):
+        try:
+            out.append(zlib.decompress(stream).decode("latin-1"))
+        except zlib.error:
+            out.append(stream.decode("latin-1"))
+    return "\n".join(out)
+
+
+@pytest.mark.parametrize("fmt", ["csv", "pdf"])
+def test_export_unknown_id_returns_404(fmt):
+    resp = client.get("/export/999999", params={"format": fmt})
+    assert resp.status_code == 404
+    assert "not found" in resp.json()["detail"]
+
+
+def test_export_bad_format_returns_422():
+    assert client.get("/export/1", params={"format": "xlsx"}).status_code == 422
+
+
+def test_export_csv_neutralizes_formulas():
+    from backend.export import analysis_csv, sanitize_cell
+    assert sanitize_cell("=cmd()") == "'=cmd()"
+    assert sanitize_cell("Attack") == "Attack"
+    body = analysis_csv([{"row": 0, "label": "=HYPERLINK(1)", "attack_probability": 0.5, "risk_score": 50}])
+    assert b"'=HYPERLINK(1)" in body
+
+
+def test_old_database_without_sha_column_is_upgraded(tmp_path, monkeypatch):
+    import sqlite3
+    db = tmp_path / "old.db"
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE analyses (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, "
+                     "filename TEXT NOT NULL, model TEXT NOT NULL, threshold REAL NOT NULL, total INTEGER NOT NULL, "
+                     "normal INTEGER NOT NULL, attack INTEGER NOT NULL)")
+    monkeypatch.setenv("DB_PATH", str(db))
+    from backend import database
+    analysis_id = database.save_analysis("x.csv", "m", 0.4, 1, 1, 0, [], "a" * 64)
+    assert database.get_analysis(analysis_id)["model_sha256"] == "a" * 64

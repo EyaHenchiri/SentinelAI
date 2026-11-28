@@ -57,7 +57,7 @@ def test_results_table_numbers_rows_from_one_and_joins_features():
     features = utils.parse_features(SAMPLE_BYTES).head(3)
     table = utils.build_results_table(make_predictions([0.1, 0.9, 0.4]), features)
     assert table["Row"].tolist() == [1, 2, 3]
-    assert table["Label"].tolist() == ["🟢 Normal", "🔴 Attack", "🔴 Attack"]
+    assert table["Label"].tolist() == ["Normal", "Attack", "Attack"]  # words, no emoji
     assert table["protocol_type"].tolist() == features["protocol_type"].tolist()
 
 
@@ -127,28 +127,6 @@ def test_humanize_errors_handles_string_and_fastapi_dicts():
 # --- export -----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("value", ["=1+1", "+cmd", "-2+3", "@SUM(A1)", "\tx"])
-def test_sanitize_cell_neutralizes_formulas(value):
-    assert utils.sanitize_cell(value) == "'" + value
-
-
-def test_sanitize_cell_leaves_safe_values():
-    assert utils.sanitize_cell("http") == "http"
-    assert utils.sanitize_cell(-5) == -5  # numbers are not text
-
-
-def test_export_results_csv():
-    features = pd.DataFrame({"service": ["=HYPERLINK(\"x\")", "http"], "src_bytes": [-1, 10]})
-    out = pd.read_csv(io.BytesIO(utils.export_results_csv(make_predictions([0.9, 0.1]), features)))
-    assert out["row_number"].tolist() == [1, 2]
-    assert out["label"].tolist() == ["Attack", "Normal"]
-    assert out["service"].tolist() == ["'=HYPERLINK(\"x\")", "http"]
-    assert out["src_bytes"].tolist() == [-1, 10]
-
-
-# --- API client -------------------------------------------------------------------
-
-
 class FakeResponse:
     def __init__(self, status, body):
         self.status_code, self._body, self.text = status, body, str(body)
@@ -157,7 +135,7 @@ class FakeResponse:
         return self._body
 
 
-@pytest.mark.parametrize("status,kind", [(200, "ok"), (422, "invalid"), (413, "too_large"),
+@pytest.mark.parametrize("status,kind", [(200, "ok"), (422, "invalid"), (413, "too_large"), (404, "not_found"),
                                          (503, "no_model"), (500, "error")])
 def test_classify_response(status, kind):
     result = api.classify_response(status, FakeResponse(status, {"detail": "x"}))
@@ -255,13 +233,6 @@ def test_short_sha():
     assert utils.short_sha("abc") is None and utils.short_sha(None) is None
 
 
-def test_gauge_band():
-    bands = [(5.0, "low", "g"), (25.0, "mid", "a"), (100.0, "high", "r")]
-    assert utils.gauge_band(0, bands)[1] == "low"
-    assert utils.gauge_band(5, bands)[1] == "mid"
-    assert utils.gauge_band(100, bands)[1] == "high"
-
-
 # --- inspector: unusual values vs Normal rows ------------------------------------------
 
 
@@ -288,3 +259,105 @@ def test_normal_baseline_excludes_attack_rows_and_the_inspected_row():
     feats = pd.DataFrame({"x": [10, 20, 30, 40]})
     assert utils.normal_baseline(preds, feats, exclude_row=2)["x"].tolist() == [10, 40]
     assert utils.normal_baseline(preds, None, exclude_row=0).empty
+
+
+
+# --- theme -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("mode", ["dark", "light"])
+def test_every_text_colour_reaches_aa_on_every_background(mode):
+    from frontend import theme
+    p = theme.palette(mode)
+    for fg in theme.TEXT_ROLES:
+        for bg in theme.BACKGROUND_ROLES:
+            assert theme.contrast(p[fg], p[bg]) >= 4.5, (mode, fg, bg)
+
+
+def test_both_palettes_define_the_same_roles():
+    from frontend import theme
+    assert set(theme.PALETTES["dark"]) == set(theme.PALETTES["light"])
+    assert theme.streamlit_theme("light")["theme.base"] == "light"
+    assert theme.palette("unknown") == theme.PALETTES["dark"]
+
+
+# --- scan overview -------------------------------------------------------------------------
+
+
+def test_tape_points_keep_file_order_and_rows_from_one():
+    preds = make_predictions([0.2, 0.9, 0.1])
+    rows, scores, labels = utils.tape_points(list(reversed(preds)))
+    assert rows == [1, 2, 3] and scores == [0.2, 0.9, 0.1] and labels == ["Normal", "Attack", "Normal"]
+
+
+def test_tape_points_buckets_keep_every_bucket_maximum():
+    scores = [0.1] * 10
+    scores[7] = 0.95
+    rows, got, labels = utils.tape_points(make_predictions(scores), max_points=5)
+    assert len(rows) == 5
+    assert 8 in rows and max(got) == 0.95 and labels[rows.index(8)] == "Attack"
+
+
+def test_scan_finding_sentences():
+    kpis = utils.compute_kpis({"total": 20, "normal": 10, "attack": 10})
+    assert utils.scan_finding(kpis, "s.csv", 0.4) == ("10 of 20 connections in s.csv scored at or above the 0.4 "
+                                                      "threshold (50.0 %).")
+    calm = utils.compute_kpis({"total": 3, "normal": 3, "attack": 0})
+    assert "all 3 look Normal" in utils.scan_finding(calm, "s.csv", 0.4)
+    assert "no rows" in utils.scan_finding(utils.compute_kpis({"total": 0, "normal": 0, "attack": 0}), "e.csv", 0.4)
+
+
+# --- history ------------------------------------------------------------------------------
+
+HISTORY = [  # newest first, as GET /history returns it (test values)
+    {"id": 3, "created_at": "2026-11-28T09:15:00Z", "filename": "c.csv", "total": 40, "attack": 10},
+    {"id": 2, "created_at": "2026-11-28T08:00:00Z", "filename": "b.csv", "total": 0, "attack": 0},
+    {"id": 1, "created_at": "2026-11-27T22:10:00Z", "filename": "a.csv", "total": 20, "attack": 10},
+]
+
+
+def test_history_table_keeps_order_and_computes_share():
+    table = utils.history_table(HISTORY)
+    assert table["Scan"].tolist() == [3, 2, 1]
+    assert table["Date (UTC)"].tolist()[0] == "2026-11-28 09:15"
+    assert table["Attack share"].tolist() == [25.0, 0.0, 50.0]
+    assert utils.history_table([]).empty
+
+
+def test_trend_points_run_oldest_to_newest():
+    labels, shares = utils.trend_points(HISTORY)
+    assert labels == ["#1", "#2", "#3"] and shares == [50.0, 0.0, 25.0]
+
+
+def test_history_finding():
+    assert "3 scans stored" in utils.history_finding(HISTORY)
+    assert "c.csv" in utils.history_finding(HISTORY) and "(25.0 %)" in utils.history_finding(HISTORY)
+    assert utils.history_finding([]).startswith("No scans yet")
+
+
+def test_get_history_and_export(monkeypatch):
+    monkeypatch.setattr(api.requests, "get", lambda *a, **k: FakeResponse(200, HISTORY))
+    assert api.get_history().data == HISTORY
+
+    class FileResponse(FakeResponse):
+        content = b"%PDF-1.4"
+
+    monkeypatch.setattr(api.requests, "get", lambda *a, **k: FileResponse(200, {}))
+    assert api.get_export(1, "pdf").content == b"%PDF-1.4"
+    monkeypatch.setattr(api.requests, "get", lambda *a, **k: FakeResponse(404, {"detail": "Analysis 9 not found."}))
+    assert api.get_export(9, "csv").kind == "not_found"
+
+
+# --- stress test and finding ------------------------------------------------------------
+
+
+def test_stress_metrics_only_when_present():
+    assert utils.stress_metrics(FAKE_METRICS) is None
+    m = utils.stress_metrics({"kddtest_21": {"recall": 0.5, "sample_count": 10}})
+    assert m["recall"] == 0.5 and m["precision"] is None and m["sample_count"] == 10
+
+
+def test_performance_finding():
+    assert utils.performance_finding(FAKE_METRICS) == (
+        "On KDDTest+, the frozen XGBoost catches 50.0 % of attacks and flags 2.00 % of normal connections by mistake.")
+    assert "not been evaluated" in utils.performance_finding({"binary": {"recall": None}})

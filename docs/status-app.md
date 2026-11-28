@@ -5,7 +5,7 @@
 | Date | 2026-11-28 |
 | Branch | `feature/fullstack` (created from `origin/main`) |
 | Base commit | `3178bf4` Add SentinelAI project skeleton (status first committed in `68300ad`) |
-| Stage | Step 5A: `GET /metrics`, AI Performance page, premium redesign |
+| Stage | Step 5B: design review with skills, light/dark theme, history, CSV/PDF export |
 
 ## What exists (scaffold from `3178bf4`)
 
@@ -298,6 +298,91 @@ Known Streamlit 1.41 behavior: opening `/performance` or `/about` directly by UR
 `sha256` to `GET /health`, so the model card shows the training date and the model actually loaded
 (today it shows the evaluated pipeline from `metrics.json`).
 
+## Step 5B: design review, light/dark theme, history, export
+
+### Design review (design-taste-frontend app-screens, impeccable, ui-ux-pro-max, frontend-design, emil-design-eng, interaction-design)
+
+Audit of the 5A dashboard (Edge screenshots of Scan, AI Performance, About + the skill's `lint.mjs --app` on the
+extracted CSS): **17 FAIL, 33 WARN**. Template tells found: background gradients and glows, glass cards
+(backdrop blur), gradient card edges and soft shadows, a hero header with a decorative radar, numbered tracked
+uppercase eyebrows (01 OVERVIEW), icons in tinted squares on every KPI, count-up and staggered entrance
+animations, a gradient gauge with a halo, a donut that repeated the KPIs, emoji in the table, navy-tinted dark,
+Tailwind default colours, Inter as the kit face.
+
+Direction dealt by `draw.mjs --app --kind markets` (seed 1426119788): **data-terminal**, a monitoring screen read
+in long sessions. Kept whole: true neutral greys, panels one tone step from the ground with a 1px edge, colour
+only on data and status, every selection is the same 1px accent line under its label, every figure in a
+monospace with tabular digits, sentence case, no entrance motion (motion = feedback only: button press scale
+0.97 in 160 ms, hover colour 120 ms). Face: Public Sans (text) + JetBrains Mono (figures), local files.
+Signature element: the **connection tape** (every row of the uploaded file in order, bar height = Attack score,
+threshold line), next to the score histogram. Each screen answers one question in its title row
+(Scan: "10 of 20 connections in sample.csv scored at or above the 0.4 threshold (50.0 %)").
+
+After: `lint.mjs --app` **0 FAIL**, 32 WARN, all defended: `mono` = the style's "every figure in mono"
+decision; `shadow` = the 1px selection lines drawn with `inset box-shadow` (not shadows).
+
+Rounds (capture -> critique -> fix), all with Edge headless screenshots:
+1. KPI strips stacked (Streamlit strips CSS custom properties from inline styles -> classes `n2`..`n6`);
+   sidebar/summary text at 17px (Streamlit's own size won -> scoped rule); disabled Analyze unreadable in dark;
+   trend ticks 13/38 and line on the top edge; ragged matrix/family row.
+2. History summary overflowed its panel (Streamlit sizes children without the padding -> HTML panel);
+   stretched "Two kinds of mistakes" card with a blank band (`align-items: start`); threshold label over the
+   tape's bars; histogram top tick equal to the maximum and a duplicate legend; trend ticks without unit.
+3. Threshold value clipped at the tape's right edge; KPI strip touching the panels below; "0 %" over "#1";
+   Export buttons overlapping at 1024px; crowded histogram ticks.
+4. Check round (1440 dark/light, 1024): no new defect. PDF: disclaimer alone on page 2 -> layout tightened,
+   20 rows + disclaimer on one A4 page (tested).
+
+### Light / dark theme
+
+- Sidebar control Dark / Light, kept in `st.session_state["theme_mode"]`. Two full palettes in `theme.py`;
+  every text colour reaches 4.5:1 on ground, surface and raised in both modes (tested). CSS variables built
+  per mode, two Plotly templates (`sentinel-dark`, `sentinel-light`).
+- Streamlit's own widgets (table, select, uploader, buttons) follow too: the app sets Streamlit's theme config
+  and reruns once when the mode changes. **Limit:** that config is per server process, so two people on one
+  server with different modes would swap each other's widget colours. Fine for a one-person demo.
+
+### `GET /history` and the predictions table
+
+- `database.py`: new table `predictions(analysis_id, row, label, attack_probability, risk_score)` filled by
+  `/predict` in the same transaction as the summary (`executemany`, parameterized). New column
+  `analyses.model_sha256` (the loaded pipeline's SHA-256), added automatically to an older database
+  (checked on a real 5A database).
+- `GET /history`: contract `HistoryItem` list (id, created_at, filename, total, attack), newest first.
+- History page: trend of the Attack share per scan, all scans in a table (click a row = its summary and exports).
+
+### `GET /export/{id}?format=csv|pdf`
+
+- CSV (default): `row` (from 1), `label`, `attack_score`, `risk_score`; text cells starting with = + - @ tab CR
+  are prefixed with `'` (formula injection). PDF (fpdf2, light, A4): SentinelAI header, date, file, model,
+  threshold, SHA-256 short, 4 KPIs, a Normal/Attack 100 % bar with counts, top 20 rows by score, then
+  "Attack score is a model score, not a calibrated probability. NSL-KDD historical data, not live traffic."
+  `404` if the id does not exist, `422` for another format. Matches contract section 4.
+- Buttons Export CSV / Export PDF on the Scan page after a scan and in History.
+
+### AI performance
+
+- New section "Stress test on KDDTest-21" (pill "Stress test") with its 5 KPIs, from `metrics.json`
+  `kddtest_21`. Order changed to answer the screen's question first: final test, stress test, validation.
+
+### Step 5B results (2026-11-28)
+
+| Check | Result |
+|---|---|
+| `python -m pytest -q` | **123 passed** (API: history, export CSV/PDF, 404, 422, CSV content and formula guard, rows stored, DB upgrade; frontend: AA contrast both modes, tape, history, stress, findings) |
+| Real API + real model | `/history` 200, `/export` CSV and PDF 200, unknown id 404; PDF opened in Edge and read |
+| AppTest (real API, real model) | 0 exceptions on 17 scenarios: empty, results (dark and light), 6 errors, Performance, History, About, API offline |
+| Design lint (`lint.mjs --app`) | 17 FAIL before, 0 FAIL after |
+
+**Not checked by a person in a browser:** clicking Upload, Analyze and the download buttons (screenshots use a
+preview script that runs a real scan; exports were fetched from the API directly), clicking a History row,
+switching the theme by hand (switched by script in Edge), hover and press feedback, keyboard use, phones
+(only 1440 and 1024 were captured). `/performance` opened directly by URL still shows Streamlit 1.41's
+"Page not found" box; the sidebar navigation does not.
+
+**Shared file, not committed:** `requirements.txt` gets `fpdf2==2.8.3` (new, needed by the PDF export) and
+`pyarrow==18.1.0`. Installed in the local `.venv` only until Person 1 agrees.
+
 ## Contract decisions (agreed with Person 1)
 
 - `docs/integration-contract.md` is the only reference. The "proposed v1" sections in
@@ -346,6 +431,6 @@ Person 1 built the pipeline with scikit-learn 1.5.2, xgboost 2.1.3 and joblib 1.
 
 ## Next step
 
-1. Agree with Person 1 on pinning `pyarrow==18.1.0` in `requirements.txt`.
+1. Agree with Person 1 on `requirements.txt`: `fpdf2==2.8.3` and `pyarrow==18.1.0` (prepared, not committed).
 2. Agree with Person 1 on adding `trained_at` and `sha256` to `GET /health` (model card).
 3. Ask Person 1 for expected scores on `data/sample.csv` to do a real score parity check.

@@ -9,11 +9,13 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from typing import Literal
 
-from backend import database, prediction
+from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile
+
+from backend import database, export, prediction
 from backend.csv_validation import FileTooLargeError, UploadError, max_upload_bytes, validate_csv
-from backend.schemas import HealthResponse, PredictResponse
+from backend.schemas import HealthResponse, HistoryItem, PredictResponse
 
 APP_VERSION = "0.1.0"
 MODEL_NOT_LOADED = (
@@ -70,7 +72,9 @@ def predict(file: UploadFile = File(...)) -> PredictResponse:
         raise RuntimeError("prediction count does not match the uploaded rows")
 
     filename = Path(file.filename or "upload.csv").name[:255]
-    analysis_id = database.save_analysis(filename, model.name, model.threshold, total, normal, attack)
+    analysis_id = database.save_analysis(
+        filename, model.name, model.threshold, total, normal, attack, results, model.sha256
+    )
     return PredictResponse(
         analysis_id=analysis_id,
         model=model.name,
@@ -103,6 +107,24 @@ def metrics() -> dict:
     return data
 
 
+@app.get("/history", response_model=list[HistoryItem])
+def history() -> list[HistoryItem]:
+    """Every stored analysis, newest first (contract section 4)."""
+    return [HistoryItem(**row) for row in database.list_analyses()]
+
+
+@app.get("/export/{analysis_id}")
+def export_analysis(analysis_id: int, format: Literal["csv", "pdf"] = Query("csv")) -> Response:
+    """One analysis as CSV (every row) or as a 1-2 page PDF report. 404 if the id does not exist."""
+    analysis = database.get_analysis(analysis_id)
+    if analysis is None:
+        raise HTTPException(status_code=404, detail=f"Analysis {analysis_id} not found.")
+    rows = database.get_predictions(analysis_id)
+    name = f"sentinelai_analysis_{analysis_id}.{format}"
+    headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+    if format == "csv":
+        return Response(export.analysis_csv(rows), media_type="text/csv; charset=utf-8", headers=headers)
+    return Response(export.analysis_pdf(analysis, rows), media_type="application/pdf", headers=headers)
+
+
 # TODO(Person 2): GET  /models
-# TODO(Person 2): GET  /history
-# TODO(Person 2): GET  /export/{id}

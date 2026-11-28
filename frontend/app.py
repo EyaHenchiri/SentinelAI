@@ -1,88 +1,96 @@
-"""SentinelAI dashboard: entry point, navigation, sidebar and hero header.
+"""SentinelAI console: entry point, theme, navigation and sidebar.
 
 Owner: Person 2 (Full Stack).
 Run from the project root: streamlit run frontend/app.py
-API address: env var API_URL (default http://127.0.0.1:8000). The dashboard only talks to the API.
+API address: env var API_URL (default http://127.0.0.1:8000). The console only talks to the API.
+
+Theme: Dark / Light in the sidebar, remembered in st.session_state["theme_mode"]. Our own CSS follows
+the mode on every run. Streamlit's own widgets (table, select, uploader) take their colours from the
+config, which Streamlit sends at the start of a run: when the mode changes we update the config and
+rerun once. Limit: that config is shared by the whole server, so two people using different modes at
+the same time would swap each other's widget colours (fine for a one-person demo).
 """
 
 from html import escape
 
 import streamlit as st
+from streamlit import config as st_config
 
 import data
 import styles as ui
+import theme as t
 import utils
-from views import about, performance, scan
+from views import about, history, performance, scan
 
 st.set_page_config(page_title="SentinelAI", page_icon=":material/shield:", layout="wide")
-ui.inject_css()
-st.logo(ui.logo_svg(), size="large")
+
+THEME_LABELS = {"Dark": "dark", "Light": "light"}
+
+
+def _apply_theme() -> str:
+    """Mode from the sidebar control; push it to Streamlit's config and rerun once when it changed."""
+    choice = st.session_state.get("theme_choice")  # None when the selected option is clicked again
+    mode = THEME_LABELS.get(choice) or st.session_state.get("theme_mode") or t.DEFAULT_MODE
+    st.session_state["theme_mode"] = mode
+    wanted = t.streamlit_theme(mode)
+    if any(st_config.get_option(k) != v for k, v in wanted.items()):
+        for key, value in wanted.items():
+            st_config.set_option(key, value)
+        st.rerun()  # the next run starts with the new theme sent to the browser
+    return mode
+
+
+mode = _apply_theme()
+ui.inject_css(mode)
+st.logo(ui.logo_svg(mode), size="large")
 
 
 def _last_response() -> dict | None:
     return (st.session_state.get("scan") or {}).get("response")
 
 
-def _status_pills(health) -> list[str]:
-    """Only facts from /health and the last /predict response; nothing is guessed."""
-    if health.kind != "ok":
-        return [ui.pill("bad", "x", "API offline")]
-    pills = [ui.pill("ok", "dot", "API online")]
-    if health.data.get("model_loaded"):
-        pills.append(ui.pill("ok", "dot", "Model loaded"))
-    else:
-        pills.append(ui.pill("warn", "alert", "Model not loaded"))
-    last = _last_response()
-    if last:
-        pills.append(ui.pill("info", "shield", f"Model <b>{escape(str(last['model']))}</b>"))
-        pills.append(ui.pill("info", "percent", f"Threshold <b>{float(last['threshold']):g}</b>"))
-    return pills
-
-
 def _sidebar(health) -> str:
+    """System status (from /health and the last scan) and the model card (from /metrics). Nothing guessed."""
     online = health.kind == "ok"
     loaded = online and bool(health.data.get("model_loaded"))
     last = _last_response()
-    threshold = ui.state("muted", "after a scan") if not last else f"<b>{float(last['threshold']):g}</b>"
     status = ui.side_block("System status", [
         ("API", ui.state("ok", "Online") if online else ui.state("bad", "Offline")),
-        ("Model", ui.state("ok", "Loaded") if loaded else ui.state("warn" if online else "muted", "Not loaded" if online else "Unknown")),
-        ("Threshold", threshold),
+        ("Model", ui.state("ok", "Loaded") if loaded else
+         (ui.state("warn", "Not loaded") if online else ui.state("muted", "Unknown"))),
+        ("Threshold", f"{float(last['threshold']):g}" if last else ui.state("muted", "after a scan")),
     ])
-
     metrics = data.metrics() if online else None
     if metrics is not None and metrics.kind == "ok":
         m = metrics.data
         sha = utils.short_sha(m.get("pipeline_sha256"))
         thr = m.get("threshold")
         rows = [
-            ("Model", f"<b>{escape(utils.model_display_name(m.get('selected_model', '?')))}</b>"),
-            ("Threshold", f"<b>{thr:g}</b>" if utils.is_number(thr) else ui.state("muted", utils.NOT_COMPUTED)),
-            ("SHA-256", f'<b title="{escape(str(m.get("pipeline_sha256")))}">{escape(sha)}</b>' if sha
+            ("Model", escape(utils.model_display_name(m.get("selected_model", "?")))),
+            ("Threshold", f"{thr:g}" if utils.is_number(thr) else ui.state("muted", utils.NOT_COMPUTED)),
+            ("SHA-256", f'<span title="{escape(str(m.get("pipeline_sha256")))}">{escape(sha)}</span>' if sha
              else ui.state("muted", "not recorded")),
         ]
         if m.get("evaluated_at"):
-            rows.append(("Evaluated", f"<b>{escape(str(m['evaluated_at'])[:10])}</b>"))
-        card = ui.side_block("Model card", rows, "The evaluated pipeline, from metrics.json (GET /metrics).")
+            rows.append(("Evaluated", escape(str(m["evaluated_at"])[:10])))
+        card = ui.side_block("Model card", rows, "The evaluated pipeline, from metrics.json.")
     else:
         card = ui.side_block("Model card", [("Metrics", ui.state("muted", "not available"))])
-
     return status + card
 
 
-# Header and sidebar are filled after the page ran, so a scan made in this run shows up at once.
-header_slot = st.empty()
+with st.sidebar:
+    st.segmented_control("Theme", list(THEME_LABELS), default="Dark", key="theme_choice")
 sidebar_slot = st.sidebar.empty()
 
 page = st.navigation([
     st.Page(scan.render, title="Scan", icon=":material/radar:", url_path="scan", default=True),
-    st.Page(performance.render, title="AI Performance", icon=":material/monitoring:", url_path="performance"),
+    st.Page(performance.render, title="AI performance", icon=":material/monitoring:", url_path="performance"),
+    st.Page(history.render, title="History", icon=":material/history:", url_path="history"),
     st.Page(about.render, title="About", icon=":material/info:", url_path="about"),
 ])
 page.run()
 
-health = data.health()
+# Filled after the page ran, so a scan made in this run shows up at once.
 with sidebar_slot.container():
-    ui.html(_sidebar(health))
-with header_slot.container():
-    ui.html(ui.header(_status_pills(health)))
+    ui.html(_sidebar(data.health()))
