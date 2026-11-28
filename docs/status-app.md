@@ -5,7 +5,7 @@
 | Date | 2026-11-28 |
 | Branch | `feature/fullstack` (created from `origin/main`) |
 | Base commit | `3178bf4` Add SentinelAI project skeleton (status first committed in `68300ad`) |
-| Stage | Step 5B: design review with skills, light/dark theme, history, CSV/PDF export |
+| Stage | Hybrid integration: Step 0 (merge, checks) and Step 1 (backend) done; Step 2 (dashboard) next |
 
 ## What exists (scaffold from `3178bf4`)
 
@@ -383,6 +383,57 @@ switching the theme by hand (switched by script in Edge), hover and press feedba
 **Shared file, not committed:** `requirements.txt` gets `fpdf2==2.8.3` (new, needed by the PDF export) and
 `pyarrow==18.1.0`. Installed in the local `.venv` only until Person 1 agrees.
 
+## Hybrid detector integration (Person 1's v2), Steps 0 and 1
+
+### Step 0: merge and checks (2026-11-28)
+
+- `origin/feature/ai-ml` (`c58b09f`, ML code freeze) merged into `feature/fullstack` (`9bb0d0b`). No conflicts:
+  no file was changed on both sides; nothing under `backend/` or `frontend/` came from the merge.
+- `requirements.txt`: the merge does not add `fpdf2==2.8.3` nor `pyarrow==18.1.0`; both stay a local,
+  uncommitted change until Person 1 agrees. The ML code needs no new package.
+- Model files, all git-ignored, all checked against their manifests:
+
+| File | Expected SHA-256 (manifest) | Result |
+|---|---|---|
+| `models/pipeline.joblib` | `31e336d9…527bf` (`models/manifest.json`) | match |
+| `models/v2/novelty_iforest.joblib` | `dc0307d9…f64ed` (`models/v2/novelty_config.json`) | match |
+| `models/v2/pipeline_multiclass.joblib` | `03a201c7…5871a` (`models/v2/manifest.json`) | match |
+
+  `pipeline_binary_weighted.joblib` (`a38e2894…`) was also received; the detector does not use it.
+- `HybridDetector` reads `models/` and `models/v2/` (path fixed in `ml/preprocessing.py`), not `MODELS_DIR`.
+  Decision: the API now starts **without** `MODELS_DIR`, so both read `models/`. `D:\sentinelai-models`
+  is a backup copy (its JSON files have the same content as `models/`, only line endings differ).
+- Tests after the merge, with all three model files: **187 passed, 0 skipped**.
+
+### Step 1: backend (`1e0fb4d`)
+
+- Startup: v1 bundle (its SHA-256 checked against `models/manifest.json` before unpickling), then the v2
+  files are checked by the API itself, then `HybridDetector(novelty=SENTINEL_NOVELTY)`.
+  - a v2 file **absent** -> `v1_fallback`: the v1 model answers alone, same `label` and score;
+  - a v2 (or v1) file with a **wrong hash** -> nothing is loaded, `/predict` answers 503;
+  - `MODELS_DIR` pointing outside `models/` -> `v1_fallback` and a warning in the logs.
+- `/predict` uses `detector.analyze(df, explain=True, max_explained=200)`; every `label` is re-checked
+  against the v1 threshold rule. A `v1_fallback` answer keeps exactly the contract keys
+  (`response_model_exclude_unset`).
+- `/health`: optional `model_mode` (`hybrid` / `v1_only` / `v1_fallback`) and `model_error`.
+- `schemas.py` + `integration-contract.md` updated together (Person 1 informed): optional `status`,
+  `status_label`, `anomaly_score`, `anomaly_threshold`, `detection_source`, `recommended_action`,
+  `novelty_enabled`; `top_features[*]` gets `direction`, `feature_value` (number or text), `reason`.
+- Results with the real models on `data/demo_replay.csv` (18 rows): `hybrid` 6 attacks, 4 suspicious,
+  8 normal, 0.27 s; `v1_only` 6 attacks, 0 suspicious, 12 normal, 0.24 s.
+- Tests: **197 passed** (10 new: detector fields kept, v1 keys unchanged, a lying detector refused,
+  fallback in both modes, wrong v2 hash -> 503, wrong v1 hash never unpickled, MODELS_DIR guard,
+  invalid `SENTINEL_NOVELTY`).
+
+Start the API (PowerShell, project root):
+```powershell
+.\.venv\Scripts\Activate.ps1; Remove-Item Env:MODELS_DIR -ErrorAction SilentlyContinue; $env:SENTINEL_NOVELTY = "1"; python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+Use `$env:SENTINEL_NOVELTY = "0"` for v1 only, then restart.
+
+UI wording agreed: "Detection score" (not "Attack score", never "probability") and
+"Suspicious unknown activity – needs review" (shown as to-be-checked, not as an attack).
+
 ## Contract decisions (agreed with Person 1)
 
 - `docs/integration-contract.md` is the only reference. The "proposed v1" sections in
@@ -417,7 +468,7 @@ in its own commit.
 
 ## Dependencies on Person 1
 
-Seen on `origin/feature/ai-ml` (`6c00ff4`), not yet merged into `main`:
+Merged from `origin/feature/ai-ml` (`c58b09f`) into `feature/fullstack`, not yet into `main`:
 
 | Artifact | Channel | Status |
 |---|---|---|
@@ -425,12 +476,15 @@ Seen on `origin/feature/ai-ml` (`6c00ff4`), not yet merged into `main`:
 | `data/sample.csv` | Git | Published: 20 rows, 41 columns (labels in `data/sample_labels.csv`) |
 | `models/config.json` | Git | Published: `xgboost`, `threshold` 0.4 |
 | `models/metrics.json` | Git | Published |
-| `models/pipeline.joblib` | Outside Git | Expected SHA-256 `31e336d9976833bbf43be5d428ab5cdee9f8d49f2b695dfab250a44615b527bf` (per `docs/status-ml.md`); to check on receipt |
+| `models/pipeline.joblib` | Outside Git | Received, SHA-256 `31e336d9…527bf` matches `models/manifest.json` |
+| `models/v2/novelty_iforest.joblib` | Outside Git | Received, SHA-256 `dc0307d9…f64ed` matches |
+| `models/v2/pipeline_multiclass.joblib` | Outside Git | Received, SHA-256 `03a201c7…5871a` matches |
 
 Person 1 built the pipeline with scikit-learn 1.5.2, xgboost 2.1.3 and joblib 1.4.2, the same versions as `requirements.txt`.
 
 ## Next step
 
 1. Agree with Person 1 on `requirements.txt`: `fpdf2==2.8.3` and `pyarrow==18.1.0` (prepared, not committed).
-2. Agree with Person 1 on adding `trained_at` and `sha256` to `GET /health` (model card).
-3. Ask Person 1 for expected scores on `data/sample.csv` to do a real score parity check.
+2. Step 2: dashboard for the hybrid detector (3 statuses, families, SHAP, mode).
+3. Agree with Person 1 on adding `trained_at` and `sha256` to `GET /health` (model card).
+4. Ask Person 1 for expected scores on `data/sample.csv` to do a real score parity check.
