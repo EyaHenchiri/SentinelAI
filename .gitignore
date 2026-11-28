@@ -37,6 +37,7 @@ data/processed/*
 # --- Large trained artifacts ---
 # Small JSON files in models/ (metrics, schema, config) ARE committed.
 models/*.joblib
+models/**/*.joblib
 models/*.pkl
 models/*.json.bak
 
