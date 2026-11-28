@@ -1,0 +1,7 @@
+{
+  "selected_model": "xgboost",
+  "threshold": 0.4,
+  "trained_at": "2026-11-27T21:47:40Z",
+  "random_state": 42,
+  "multiclass_available": false
+}

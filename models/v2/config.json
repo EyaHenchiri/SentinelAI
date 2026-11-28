@@ -1,0 +1,29 @@
+{
+  "status": "candidate \u2014 not promoted; v1 remains the production model",
+  "binary_weighted": {
+    "file": "pipeline_binary_weighted.joblib",
+    "threshold": 0.65
+  },
+  "multiclass": {
+    "file": "pipeline_multiclass.joblib",
+    "threshold": 0.15,
+    "classes": [
+      "normal",
+      "DoS",
+      "Probe",
+      "R2L",
+      "U2R"
+    ],
+    "attack_score": "1 - P(normal)"
+  },
+  "family_weights": {
+    "normal": 1.0,
+    "DoS": 1.2109162985228383,
+    "Probe": 2.403616578024768,
+    "R2L": 8.226840494540602,
+    "U2R": 35.81500084760973
+  },
+  "weight_power": 0.5,
+  "trained_at": "2026-11-28T03:10:23Z",
+  "random_state": 42
+}

@@ -28,12 +28,19 @@ data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 *.csv
+# Small demo sample derived from KDDTrain+ (20 rows) IS committed for Person 2.
+!data/sample.csv
+!data/sample_labels.csv
+# 18-row demo replay selected from KDDTest+ (display only) IS committed.
+!data/demo_replay.csv
+!data/demo_replay_labels.csv
 *.arff
 *.zip
 
 # --- Large trained artifacts ---
 # Small JSON files in models/ (metrics, schema, config) ARE committed.
 models/*.joblib
+models/**/*.joblib
 models/*.pkl
 models/*.json.bak
 

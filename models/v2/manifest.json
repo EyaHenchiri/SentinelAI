@@ -1,0 +1,36 @@
+{
+  "artifacts": {
+    "binary_weighted": {
+      "file": "pipeline_binary_weighted.joblib",
+      "sha256": "a38e289408ffd8a117877dd58210f31c0267318eb8b7078eabe3cce958d2bb30"
+    },
+    "multiclass": {
+      "file": "pipeline_multiclass.joblib",
+      "sha256": "03a201c7d8474a980421a23adb81d2907f6d44f953cf76144bf6ce6215c5871a"
+    }
+  },
+  "reference_v1": {
+    "file": "pipeline.joblib",
+    "sha256": "31e336d9976833bbf43be5d428ab5cdee9f8d49f2b695dfab250a44615b527bf",
+    "modified": false
+  },
+  "score_calibrated": false,
+  "developed_after_v1_test_results_observed": true,
+  "test_data_used": false,
+  "training_data": {
+    "file": "KDDTrain+.txt",
+    "sha256": "1b86d2f957b33082081bba410fe129b475efebcc13c9014c3f447c8271aadf95",
+    "train_rows": 100778,
+    "validation_rows": 25195
+  },
+  "versions": {
+    "python": "3.11.9",
+    "scikit-learn": "1.5.2",
+    "xgboost": "2.1.3",
+    "joblib": "1.4.2",
+    "numpy": "1.26.4",
+    "pandas": "2.2.3"
+  },
+  "trained_at": "2026-11-28T03:10:23Z",
+  "command": "python -m ml.train_v2"
+}

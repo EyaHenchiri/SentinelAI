@@ -1,0 +1,961 @@
+{
+  "description": "replay of a public dataset (NSL-KDD KDDTest+), rows selected for demonstration",
+  "note": "Display only. Not an evaluation: rows were selected by outcome.",
+  "mode": "hybrid (SENTINEL_NOVELTY=1)",
+  "rows": [
+    {
+      "row": 0,
+      "label": "Normal",
+      "attack_probability": 1.1533600627444685e-05,
+      "risk_score": 0,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": -4.2242,
+          "direction": "towards_normal",
+          "feature_value": 105,
+          "reason": "bytes sent by the source = 105: pushes the score towards Normal. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "dst_host_srv_count",
+          "value": -2.5627,
+          "direction": "towards_normal",
+          "feature_value": 254,
+          "reason": "connections to the same destination service (last 100) = 254: pushes the score towards Normal. Context: low values with a high host count suggest scanning."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -1.5098,
+          "direction": "towards_normal",
+          "feature_value": 146,
+          "reason": "bytes sent back by the destination = 146: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "service",
+          "value": 1.0843,
+          "direction": "towards_attack",
+          "feature_value": "private",
+          "reason": "destination service = private: pushes the score towards Attack. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": -0.7498,
+          "direction": "towards_normal",
+          "feature_value": 0.01,
+          "reason": "share of the host's connections from the same source port = 0.01: pushes the score towards Normal. Context: high values are often seen in scans and floods."
+        }
+      ],
+      "status": "normal_activity",
+      "status_label": "Normal Activity",
+      "anomaly_score": 0.42398751991364764,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": null,
+      "recommended_action": "No action needed.",
+      "ground_truth_family": "R2L",
+      "selected_as": "missed_r2l"
+    },
+    {
+      "row": 1,
+      "label": "Normal",
+      "attack_probability": 0.001205527689307928,
+      "risk_score": 0,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": -4.1409,
+          "direction": "towards_normal",
+          "feature_value": 158,
+          "reason": "bytes sent by the source = 158: pushes the score towards Normal. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "hot",
+          "value": 2.1848,
+          "direction": "towards_attack",
+          "feature_value": 2,
+          "reason": "number of 'hot' indicators (sensitive actions) = 2: pushes the score towards Attack. Context: often seen in remote-access and privilege-escalation attempts."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -0.9485,
+          "direction": "towards_normal",
+          "feature_value": 597,
+          "reason": "bytes sent back by the destination = 597: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "dst_host_srv_rerror_rate",
+          "value": -0.7092,
+          "direction": "towards_normal",
+          "feature_value": 0.14,
+          "reason": "share of REJ errors at the destination service = 0.14: pushes the score towards Normal. Context: high values are typical of scans."
+        },
+        {
+          "feature": "count",
+          "value": -0.5876,
+          "direction": "towards_normal",
+          "feature_value": 1,
+          "reason": "connections to the same host in the last 2 seconds = 1: pushes the score towards Normal. Context: a very high count is typical of floods (DoS)."
+        }
+      ],
+      "status": "normal_activity",
+      "status_label": "Normal Activity",
+      "anomaly_score": 0.5007105887737167,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": null,
+      "recommended_action": "No action needed.",
+      "ground_truth_family": "R2L",
+      "selected_as": "missed_r2l"
+    },
+    {
+      "row": 2,
+      "label": "Normal",
+      "attack_probability": 0.0029851002618670464,
+      "risk_score": 0,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": 2.6131,
+          "direction": "towards_attack",
+          "feature_value": 0,
+          "reason": "bytes sent by the source = 0: pushes the score towards Attack. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "count",
+          "value": -2.1549,
+          "direction": "towards_normal",
+          "feature_value": 1,
+          "reason": "connections to the same host in the last 2 seconds = 1: pushes the score towards Normal. Context: a very high count is typical of floods (DoS)."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -1.616,
+          "direction": "towards_normal",
+          "feature_value": 15,
+          "reason": "bytes sent back by the destination = 15: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": -1.2615,
+          "direction": "towards_normal",
+          "feature_value": 0.0,
+          "reason": "share of the host's connections from the same source port = 0.0: pushes the score towards Normal. Context: high values are often seen in scans and floods."
+        },
+        {
+          "feature": "dst_host_srv_rerror_rate",
+          "value": -1.2112,
+          "direction": "towards_normal",
+          "feature_value": 0.1,
+          "reason": "share of REJ errors at the destination service = 0.1: pushes the score towards Normal. Context: high values are typical of scans."
+        }
+      ],
+      "status": "suspicious_unknown",
+      "status_label": "Suspicious Unknown Activity - Requires Manual Review",
+      "anomaly_score": 0.5800161982334002,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "isolation_forest",
+      "recommended_action": "Manual review: compare with the host's usual traffic and logs before deciding. Not confirmed as an attack.",
+      "ground_truth_family": "Probe",
+      "selected_as": "suspicious_true_attack"
+    },
+    {
+      "row": 3,
+      "label": "Attack",
+      "attack_probability": 0.9999817609786987,
+      "risk_score": 100,
+      "attack_category": "DoS",
+      "top_features": [
+        {
+          "feature": "service",
+          "value": 4.5719,
+          "direction": "towards_attack",
+          "feature_value": "ecr_i",
+          "reason": "destination service = ecr_i: pushes the score towards Attack. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "protocol_type",
+          "value": 2.3727,
+          "direction": "towards_attack",
+          "feature_value": "icmp",
+          "reason": "network protocol = icmp: pushes the score towards Attack. Context: some attacks use a specific protocol (e.g. ICMP for smurf/ping sweeps)."
+        },
+        {
+          "feature": "src_bytes",
+          "value": 1.7235,
+          "direction": "towards_attack",
+          "feature_value": 1008,
+          "reason": "bytes sent by the source = 1008: pushes the score towards Attack. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "count",
+          "value": 1.4117,
+          "direction": "towards_attack",
+          "feature_value": 365,
+          "reason": "connections to the same host in the last 2 seconds = 365: pushes the score towards Attack. Context: a very high count is typical of floods (DoS)."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": 1.3205,
+          "direction": "towards_attack",
+          "feature_value": 0,
+          "reason": "bytes sent back by the destination = 0: pushes the score towards Attack. Context: very small replies are common in scans and floods."
+        }
+      ],
+      "status": "detected_attack",
+      "status_label": "Detected Attack",
+      "anomaly_score": 0.47652660440189626,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "xgboost",
+      "recommended_action": "Check traffic volume and rate limits on the target service; consider filtering the source.",
+      "ground_truth_family": "DoS",
+      "selected_as": "attack_detected"
+    },
+    {
+      "row": 4,
+      "label": "Attack",
+      "attack_probability": 0.9999816417694092,
+      "risk_score": 100,
+      "attack_category": "DoS",
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": 4.8717,
+          "direction": "towards_attack",
+          "feature_value": 0,
+          "reason": "bytes sent by the source = 0: pushes the score towards Attack. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "count",
+          "value": 2.1915,
+          "direction": "towards_attack",
+          "feature_value": 273,
+          "reason": "connections to the same host in the last 2 seconds = 273: pushes the score towards Attack. Context: a very high count is typical of floods (DoS)."
+        },
+        {
+          "feature": "service",
+          "value": 1.5116,
+          "direction": "towards_attack",
+          "feature_value": "private",
+          "reason": "destination service = private: pushes the score towards Attack. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "dst_host_rerror_rate",
+          "value": 1.3971,
+          "direction": "towards_attack",
+          "feature_value": 1.0,
+          "reason": "share of REJ errors at the destination host = 1.0: pushes the score towards Attack. Context: high values are typical of scans."
+        },
+        {
+          "feature": "dst_host_same_srv_rate",
+          "value": 0.8146,
+          "direction": "towards_attack",
+          "feature_value": 0.02,
+          "reason": "share of the host's connections to the same service = 0.02: pushes the score towards Attack. Context: low values suggest service scanning."
+        }
+      ],
+      "status": "detected_attack",
+      "status_label": "Detected Attack",
+      "anomaly_score": 0.6079475911854229,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "both",
+      "recommended_action": "Check traffic volume and rate limits on the target service; consider filtering the source.",
+      "ground_truth_family": "DoS",
+      "selected_as": "attack_detected"
+    },
+    {
+      "row": 5,
+      "label": "Attack",
+      "attack_probability": 0.9839460849761963,
+      "risk_score": 98,
+      "attack_category": "U2R",
+      "top_features": [
+        {
+          "feature": "hot",
+          "value": 2.6461,
+          "direction": "towards_attack",
+          "feature_value": 1,
+          "reason": "number of 'hot' indicators (sensitive actions) = 1: pushes the score towards Attack. Context: often seen in remote-access and privilege-escalation attempts."
+        },
+        {
+          "feature": "num_compromised",
+          "value": 1.7313,
+          "direction": "towards_attack",
+          "feature_value": 4,
+          "reason": "number of 'compromised' conditions = 4: pushes the score towards Attack. Context: often seen after a successful intrusion."
+        },
+        {
+          "feature": "duration",
+          "value": 1.5362,
+          "direction": "towards_attack",
+          "feature_value": 314,
+          "reason": "connection duration (seconds) = 314: pushes the score towards Attack. Context: long sessions can indicate interactive remote access."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -1.3003,
+          "direction": "towards_normal",
+          "feature_value": 3167,
+          "reason": "bytes sent back by the destination = 3167: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "num_file_creations",
+          "value": 1.0431,
+          "direction": "towards_attack",
+          "feature_value": 4,
+          "reason": "number of file creations = 4: pushes the score towards Attack. Context: can indicate installing tools after access."
+        }
+      ],
+      "status": "detected_attack",
+      "status_label": "Detected Attack",
+      "anomaly_score": 0.5617347169566088,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "both",
+      "recommended_action": "Audit privileged accounts and recent privilege changes on the host; isolate it if root access is confirmed.",
+      "ground_truth_family": "U2R",
+      "selected_as": "attack_detected"
+    },
+    {
+      "row": 6,
+      "label": "Attack",
+      "attack_probability": 0.9998424053192139,
+      "risk_score": 100,
+      "attack_category": "Probe",
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": 4.9707,
+          "direction": "towards_attack",
+          "feature_value": 1,
+          "reason": "bytes sent by the source = 1: pushes the score towards Attack. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "service",
+          "value": 1.7871,
+          "direction": "towards_attack",
+          "feature_value": "private",
+          "reason": "destination service = private: pushes the score towards Attack. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "count",
+          "value": 1.2955,
+          "direction": "towards_attack",
+          "feature_value": 124,
+          "reason": "connections to the same host in the last 2 seconds = 124: pushes the score towards Attack. Context: a very high count is typical of floods (DoS)."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": 0.973,
+          "direction": "towards_attack",
+          "feature_value": 1.0,
+          "reason": "share of the host's connections from the same source port = 1.0: pushes the score towards Attack. Context: high values are often seen in scans and floods."
+        },
+        {
+          "feature": "dst_host_rerror_rate",
+          "value": -0.5845,
+          "direction": "towards_normal",
+          "feature_value": 0.0,
+          "reason": "share of REJ errors at the destination host = 0.0: pushes the score towards Normal. Context: high values are typical of scans."
+        }
+      ],
+      "status": "detected_attack",
+      "status_label": "Detected Attack",
+      "anomaly_score": 0.5755889671439471,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "both",
+      "recommended_action": "Review exposed services and firewall rules; look for follow-up access attempts from the source.",
+      "ground_truth_family": "Probe",
+      "selected_as": "attack_detected"
+    },
+    {
+      "row": 7,
+      "label": "Normal",
+      "attack_probability": 1.2352985322650056e-05,
+      "risk_score": 0,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": -3.2997,
+          "direction": "towards_normal",
+          "feature_value": 236,
+          "reason": "bytes sent by the source = 236: pushes the score towards Normal. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "dst_host_srv_count",
+          "value": -2.6261,
+          "direction": "towards_normal",
+          "feature_value": 255,
+          "reason": "connections to the same destination service (last 100) = 255: pushes the score towards Normal. Context: low values with a high host count suggest scanning."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -1.0847,
+          "direction": "towards_normal",
+          "feature_value": 20632,
+          "reason": "bytes sent back by the destination = 20632: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "service",
+          "value": -0.9571,
+          "direction": "towards_normal",
+          "feature_value": "http",
+          "reason": "destination service = http: pushes the score towards Normal. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": -0.5842,
+          "direction": "towards_normal",
+          "feature_value": 0.0,
+          "reason": "share of the host's connections from the same source port = 0.0: pushes the score towards Normal. Context: high values are often seen in scans and floods."
+        }
+      ],
+      "status": "normal_activity",
+      "status_label": "Normal Activity",
+      "anomaly_score": 0.3293440310647228,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": null,
+      "recommended_action": "No action needed.",
+      "ground_truth_family": "normal",
+      "selected_as": "normal_correct"
+    },
+    {
+      "row": 8,
+      "label": "Normal",
+      "attack_probability": 0.004533824045211077,
+      "risk_score": 0,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": 4.1854,
+          "direction": "towards_attack",
+          "feature_value": 0,
+          "reason": "bytes sent by the source = 0: pushes the score towards Attack. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "count",
+          "value": -1.8268,
+          "direction": "towards_normal",
+          "feature_value": 1,
+          "reason": "connections to the same host in the last 2 seconds = 1: pushes the score towards Normal. Context: a very high count is typical of floods (DoS)."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -1.6322,
+          "direction": "towards_normal",
+          "feature_value": 83,
+          "reason": "bytes sent back by the destination = 83: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "service",
+          "value": -1.0979,
+          "direction": "towards_normal",
+          "feature_value": "smtp",
+          "reason": "destination service = smtp: pushes the score towards Normal. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": -1.0695,
+          "direction": "towards_normal",
+          "feature_value": 0.01,
+          "reason": "share of the host's connections from the same source port = 0.01: pushes the score towards Normal. Context: high values are often seen in scans and floods."
+        }
+      ],
+      "status": "normal_activity",
+      "status_label": "Normal Activity",
+      "anomaly_score": 0.3564295578508879,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": null,
+      "recommended_action": "No action needed.",
+      "ground_truth_family": "normal",
+      "selected_as": "normal_correct"
+    },
+    {
+      "row": 9,
+      "label": "Normal",
+      "attack_probability": 0.01062657032161951,
+      "risk_score": 1,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": 2.8397,
+          "direction": "towards_attack",
+          "feature_value": 0,
+          "reason": "bytes sent by the source = 0: pushes the score towards Attack. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "count",
+          "value": -2.15,
+          "direction": "towards_normal",
+          "feature_value": 1,
+          "reason": "connections to the same host in the last 2 seconds = 1: pushes the score towards Normal. Context: a very high count is typical of floods (DoS)."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -1.849,
+          "direction": "towards_normal",
+          "feature_value": 44,
+          "reason": "bytes sent back by the destination = 44: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "dst_host_diff_srv_rate",
+          "value": -1.2037,
+          "direction": "towards_normal",
+          "feature_value": 0.03,
+          "reason": "share of the host's connections to different services = 0.03: pushes the score towards Normal. Context: high values suggest service scanning."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": -1.1924,
+          "direction": "towards_normal",
+          "feature_value": 0.0,
+          "reason": "share of the host's connections from the same source port = 0.0: pushes the score towards Normal. Context: high values are often seen in scans and floods."
+        }
+      ],
+      "status": "suspicious_unknown",
+      "status_label": "Suspicious Unknown Activity - Requires Manual Review",
+      "anomaly_score": 0.5589509459227795,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "isolation_forest",
+      "recommended_action": "Manual review: compare with the host's usual traffic and logs before deciding. Not confirmed as an attack.",
+      "ground_truth_family": "DoS",
+      "selected_as": "suspicious_true_attack"
+    },
+    {
+      "row": 10,
+      "label": "Normal",
+      "attack_probability": 3.309997509859386e-06,
+      "risk_score": 0,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": -3.9163,
+          "direction": "towards_normal",
+          "feature_value": 291,
+          "reason": "bytes sent by the source = 291: pushes the score towards Normal. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "dst_host_srv_count",
+          "value": -2.6155,
+          "direction": "towards_normal",
+          "feature_value": 255,
+          "reason": "connections to the same destination service (last 100) = 255: pushes the score towards Normal. Context: low values with a high host count suggest scanning."
+        },
+        {
+          "feature": "service",
+          "value": -1.1716,
+          "direction": "towards_normal",
+          "feature_value": "http",
+          "reason": "destination service = http: pushes the score towards Normal. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -0.9817,
+          "direction": "towards_normal",
+          "feature_value": 6699,
+          "reason": "bytes sent back by the destination = 6699: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": -0.5115,
+          "direction": "towards_normal",
+          "feature_value": 0.02,
+          "reason": "share of the host's connections from the same source port = 0.02: pushes the score towards Normal. Context: high values are often seen in scans and floods."
+        }
+      ],
+      "status": "normal_activity",
+      "status_label": "Normal Activity",
+      "anomaly_score": 0.33519621992222925,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": null,
+      "recommended_action": "No action needed.",
+      "ground_truth_family": "normal",
+      "selected_as": "normal_correct"
+    },
+    {
+      "row": 11,
+      "label": "Attack",
+      "attack_probability": 0.9933599829673767,
+      "risk_score": 99,
+      "attack_category": "DoS",
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": 3.542,
+          "direction": "towards_attack",
+          "feature_value": 56504,
+          "reason": "bytes sent by the source = 56504: pushes the score towards Attack. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "dst_host_rerror_rate",
+          "value": 1.324,
+          "direction": "towards_attack",
+          "feature_value": 0.27,
+          "reason": "share of REJ errors at the destination host = 0.27: pushes the score towards Attack. Context: high values are typical of scans."
+        },
+        {
+          "feature": "duration",
+          "value": 1.149,
+          "direction": "towards_attack",
+          "feature_value": 902,
+          "reason": "connection duration (seconds) = 902: pushes the score towards Attack. Context: long sessions can indicate interactive remote access."
+        },
+        {
+          "feature": "count",
+          "value": 0.9971,
+          "direction": "towards_attack",
+          "feature_value": 70,
+          "reason": "connections to the same host in the last 2 seconds = 70: pushes the score towards Attack. Context: a very high count is typical of floods (DoS)."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": 0.8164,
+          "direction": "towards_attack",
+          "feature_value": 0,
+          "reason": "bytes sent back by the destination = 0: pushes the score towards Attack. Context: very small replies are common in scans and floods."
+        }
+      ],
+      "status": "detected_attack",
+      "status_label": "Detected Attack",
+      "anomaly_score": 0.5446081645978208,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "xgboost",
+      "recommended_action": "Check traffic volume and rate limits on the target service; consider filtering the source.",
+      "ground_truth_family": "DoS",
+      "selected_as": "attack_detected"
+    },
+    {
+      "row": 12,
+      "label": "Normal",
+      "attack_probability": 0.0017407085979357362,
+      "risk_score": 0,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": -5.2521,
+          "direction": "towards_normal",
+          "feature_value": 105,
+          "reason": "bytes sent by the source = 105: pushes the score towards Normal. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "service",
+          "value": 2.2002,
+          "direction": "towards_attack",
+          "feature_value": "private",
+          "reason": "destination service = private: pushes the score towards Attack. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": -1.1762,
+          "direction": "towards_normal",
+          "feature_value": 0.01,
+          "reason": "share of the host's connections from the same source port = 0.01: pushes the score towards Normal. Context: high values are often seen in scans and floods."
+        },
+        {
+          "feature": "dst_host_same_srv_rate",
+          "value": -1.0116,
+          "direction": "towards_normal",
+          "feature_value": 0.99,
+          "reason": "share of the host's connections to the same service = 0.99: pushes the score towards Normal. Context: low values suggest service scanning."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": 0.7587,
+          "direction": "towards_attack",
+          "feature_value": 0,
+          "reason": "bytes sent back by the destination = 0: pushes the score towards Attack. Context: very small replies are common in scans and floods."
+        }
+      ],
+      "status": "normal_activity",
+      "status_label": "Normal Activity",
+      "anomaly_score": 0.43055302520527694,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": null,
+      "recommended_action": "No action needed.",
+      "ground_truth_family": "normal",
+      "selected_as": "normal_correct"
+    },
+    {
+      "row": 13,
+      "label": "Normal",
+      "attack_probability": 1.4171602060741861e-06,
+      "risk_score": 0,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": -3.6419,
+          "direction": "towards_normal",
+          "feature_value": 286,
+          "reason": "bytes sent by the source = 286: pushes the score towards Normal. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "dst_host_srv_count",
+          "value": -2.6086,
+          "direction": "towards_normal",
+          "feature_value": 255,
+          "reason": "connections to the same destination service (last 100) = 255: pushes the score towards Normal. Context: low values with a high host count suggest scanning."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -1.7275,
+          "direction": "towards_normal",
+          "feature_value": 389,
+          "reason": "bytes sent back by the destination = 389: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "service",
+          "value": -1.038,
+          "direction": "towards_normal",
+          "feature_value": "http",
+          "reason": "destination service = http: pushes the score towards Normal. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": -0.5652,
+          "direction": "towards_normal",
+          "feature_value": 0.0,
+          "reason": "share of the host's connections from the same source port = 0.0: pushes the score towards Normal. Context: high values are often seen in scans and floods."
+        }
+      ],
+      "status": "normal_activity",
+      "status_label": "Normal Activity",
+      "anomaly_score": 0.33312476795461343,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": null,
+      "recommended_action": "No action needed.",
+      "ground_truth_family": "normal",
+      "selected_as": "normal_correct"
+    },
+    {
+      "row": 14,
+      "label": "Normal",
+      "attack_probability": 0.07178216427564621,
+      "risk_score": 7,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": -2.5851,
+          "direction": "towards_normal",
+          "feature_value": 1402,
+          "reason": "bytes sent by the source = 1402: pushes the score towards Normal. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -1.7884,
+          "direction": "towards_normal",
+          "feature_value": 15495,
+          "reason": "bytes sent back by the destination = 15495: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "dst_host_rerror_rate",
+          "value": 1.6879,
+          "direction": "towards_attack",
+          "feature_value": 0.95,
+          "reason": "share of REJ errors at the destination host = 0.95: pushes the score towards Attack. Context: high values are typical of scans."
+        },
+        {
+          "feature": "num_compromised",
+          "value": 1.5088,
+          "direction": "towards_attack",
+          "feature_value": 2,
+          "reason": "number of 'compromised' conditions = 2: pushes the score towards Attack. Context: often seen after a successful intrusion."
+        },
+        {
+          "feature": "num_file_creations",
+          "value": 1.0476,
+          "direction": "towards_attack",
+          "feature_value": 1,
+          "reason": "number of file creations = 1: pushes the score towards Attack. Context: can indicate installing tools after access."
+        }
+      ],
+      "status": "suspicious_unknown",
+      "status_label": "Suspicious Unknown Activity - Requires Manual Review",
+      "anomaly_score": 0.5926520618704366,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "isolation_forest",
+      "recommended_action": "Manual review: compare with the host's usual traffic and logs before deciding. Not confirmed as an attack.",
+      "ground_truth_family": "normal",
+      "selected_as": "suspicious_false_alarm"
+    },
+    {
+      "row": 15,
+      "label": "Normal",
+      "attack_probability": 2.601993628559285e-06,
+      "risk_score": 0,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": -3.2183,
+          "direction": "towards_normal",
+          "feature_value": 251,
+          "reason": "bytes sent by the source = 251: pushes the score towards Normal. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "dst_host_srv_count",
+          "value": -2.5611,
+          "direction": "towards_normal",
+          "feature_value": 255,
+          "reason": "connections to the same destination service (last 100) = 255: pushes the score towards Normal. Context: low values with a high host count suggest scanning."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": -1.2327,
+          "direction": "towards_normal",
+          "feature_value": 44277,
+          "reason": "bytes sent back by the destination = 44277: pushes the score towards Normal. Context: very small replies are common in scans and floods."
+        },
+        {
+          "feature": "service",
+          "value": -1.1175,
+          "direction": "towards_normal",
+          "feature_value": "http",
+          "reason": "destination service = http: pushes the score towards Normal. Context: some services are typical targets (e.g. private ports for SYN floods, ftp/telnet for remote access)."
+        },
+        {
+          "feature": "dst_host_srv_diff_host_rate",
+          "value": -0.7593,
+          "direction": "towards_normal",
+          "feature_value": 0.03,
+          "reason": "share of the service's connections from different hosts = 0.03: pushes the score towards Normal. Context: high values can indicate sweeps."
+        }
+      ],
+      "status": "normal_activity",
+      "status_label": "Normal Activity",
+      "anomaly_score": 0.36048118636511756,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": null,
+      "recommended_action": "No action needed.",
+      "ground_truth_family": "normal",
+      "selected_as": "normal_correct"
+    },
+    {
+      "row": 16,
+      "label": "Normal",
+      "attack_probability": 0.06544920802116394,
+      "risk_score": 7,
+      "attack_category": null,
+      "top_features": [
+        {
+          "feature": "src_bytes",
+          "value": 3.7319,
+          "direction": "towards_attack",
+          "feature_value": 0,
+          "reason": "bytes sent by the source = 0: pushes the score towards Attack. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+        },
+        {
+          "feature": "count",
+          "value": -2.2987,
+          "direction": "towards_normal",
+          "feature_value": 1,
+          "reason": "connections to the same host in the last 2 seconds = 1: pushes the score towards Normal. Context: a very high count is typical of floods (DoS)."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": -1.4077,
+          "direction": "towards_normal",
+          "feature_value": 0.01,
+          "reason": "share of the host's connections from the same source port = 0.01: pushes the score towards Normal. Context: high values are often seen in scans and floods."
+        },
+        {
+          "feature": "dst_host_rerror_rate",
+          "value": 1.128,
+          "direction": "towards_attack",
+          "feature_value": 0.91,
+          "reason": "share of REJ errors at the destination host = 0.91: pushes the score towards Attack. Context: high values are typical of scans."
+        },
+        {
+          "feature": "dst_host_srv_rerror_rate",
+          "value": -1.0416,
+          "direction": "towards_normal",
+          "feature_value": 0.71,
+          "reason": "share of REJ errors at the destination service = 0.71: pushes the score towards Normal. Context: high values are typical of scans."
+        }
+      ],
+      "status": "suspicious_unknown",
+      "status_label": "Suspicious Unknown Activity - Requires Manual Review",
+      "anomaly_score": 0.5664842288483508,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "isolation_forest",
+      "recommended_action": "Manual review: compare with the host's usual traffic and logs before deciding. Not confirmed as an attack.",
+      "ground_truth_family": "Probe",
+      "selected_as": "suspicious_true_attack"
+    },
+    {
+      "row": 17,
+      "label": "Attack",
+      "attack_probability": 0.9968315958976746,
+      "risk_score": 100,
+      "attack_category": "R2L",
+      "top_features": [
+        {
+          "feature": "hot",
+          "value": 3.2006,
+          "direction": "towards_attack",
+          "feature_value": 2,
+          "reason": "number of 'hot' indicators (sensitive actions) = 2: pushes the score towards Attack. Context: often seen in remote-access and privilege-escalation attempts."
+        },
+        {
+          "feature": "duration",
+          "value": 2.3846,
+          "direction": "towards_attack",
+          "feature_value": 280,
+          "reason": "connection duration (seconds) = 280: pushes the score towards Attack. Context: long sessions can indicate interactive remote access."
+        },
+        {
+          "feature": "dst_host_same_src_port_rate",
+          "value": 1.0167,
+          "direction": "towards_attack",
+          "feature_value": 1.0,
+          "reason": "share of the host's connections from the same source port = 1.0: pushes the score towards Attack. Context: high values are often seen in scans and floods."
+        },
+        {
+          "feature": "count",
+          "value": -0.6738,
+          "direction": "towards_normal",
+          "feature_value": 2,
+          "reason": "connections to the same host in the last 2 seconds = 2: pushes the score towards Normal. Context: a very high count is typical of floods (DoS)."
+        },
+        {
+          "feature": "dst_bytes",
+          "value": 0.5933,
+          "direction": "towards_attack",
+          "feature_value": 0,
+          "reason": "bytes sent back by the destination = 0: pushes the score towards Attack. Context: very small replies are common in scans and floods."
+        }
+      ],
+      "status": "detected_attack",
+      "status_label": "Detected Attack",
+      "anomaly_score": 0.4638336376963719,
+      "anomaly_threshold": 0.554485856940226,
+      "novelty_enabled": true,
+      "detection_source": "xgboost",
+      "recommended_action": "Review authentication logs, failed logins and remote sessions; reset exposed credentials if needed.",
+      "ground_truth_family": "R2L",
+      "selected_as": "attack_detected"
+    }
+  ]
+}
