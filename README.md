@@ -4,8 +4,38 @@ AI-powered Intrusion Detection System. It classifies network connections from th
 **NSL-KDD** dataset as **Normal** or **Attack** (multiclass attack type as a bonus),
 with explainable predictions via SHAP.
 
-> Status: project skeleton. Only `/health` and the landing page work. Everything marked
-> `TODO` is planned. No model has been trained yet, and no metrics are reported.
+Built in 12 hours at the **Hackathon Cybersécurité & Intelligence Artificielle**.
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/EyaHenchiri/SentinelAI/blob/main/SentinelAI_Full_Pipeline.ipynb)
+
+## 📎 Resources
+
+| Resource | Link |
+|---|---|
+| 🎥 Demo video | Loading |
+| 📓 Full ML pipeline (EDA → validation → training → test → hybrid → SHAP) | [notebooks/SentinelAI_Full_Pipeline.ipynb](notebooks/SentinelAI_Full_Pipeline.ipynb) · [Open in Colab](https://colab.research.google.com/github/EyaHenchiri/SentinelAI/blob/main/SentinelAI_Full_Pipeline.ipynb) |
+| 📊 Presentation (PDF) | [docs/SentinelAI_presentation.pdf](SentinelAI_presentation.pdf) |
+| 📋 Cahier des charges (challenge spec) | [docs/cahier_des_charges.html](cahier_des_charges.html) · [view rendered](https://htmlpreview.github.io/?https://github.com/EyaHenchiri/SentinelAI/blob/main/cahier_des_charges.html) |
+
+## Key results
+
+The notebook reproduces every number below (seed 42, scikit-learn 1.5.2, XGBoost 2.1.3).
+
+| Metric | Validation (v1) | KDDTest+ (v1 XGBoost) | KDDTest+ (hybrid XGBoost + Isolation Forest) |
+|---|---:|---:|---:|
+| F1 | 0.9992 | 0.791 | **0.829** |
+| Recall | 0.9993 | 0.668 | **0.724** |
+| Precision | — | 0.969 | 0.969 |
+| False positive rate | 0.08 % | 2.81 % | 3.05 % |
+| Never-seen attack types detected | — | 0.415 | **0.600** |
+
+- Model selection rule fixed in advance: highest validation F1 with validation FPR ≤ 1 %
+  → XGBoost, threshold 0.40. KDDTest+ was used once, after freezing (joblib + SHA-256 manifest).
+- Generalization study inside KDDTrain+ (Leave-One-Attack-Type-Out / Leave-One-Family-Out)
+  showed the classifier memorizes known attacks; the Isolation Forest, trained on normal
+  traffic only, adds +11.2 pp (LOAO) and +19.9 pp (LOFO) detection of held-out attacks.
+- Every alert comes with its top-5 TreeSHAP reasons.
+- Main remaining weakness, stated openly: R2L detection on the test set (≈ 0.07).
 
 ## Tech stack
 
@@ -60,8 +90,9 @@ python -m ml.train       # train + compare models on KDDTrain+
 python -m ml.evaluate    # final evaluation on KDDTest+ -> models/metrics.json
 ```
 
-Google Colab (optional): upload the repo, run `pip install -r requirements.txt`, run
-`python -m ml.train`, then download the files from `models/` into your local `models/`.
+Google Colab: open [notebooks/SentinelAI_Full_Pipeline.ipynb](SentinelAI_Full_Pipeline.ipynb)
+with the badge above and choose *Runtime → Run all* (~6–10 min on a free CPU). It downloads
+NSL-KDD itself and replays the whole pipeline step by step.
 
 ## Architecture
 
@@ -86,7 +117,8 @@ models/     trained pipelines + metrics/schema/config JSON
 backend/    FastAPI app, prediction, schemas, SQLite
 frontend/   Streamlit app, pages, assets
 tests/      pytest suites
-docs/       architecture, requirements, integration contract
+docs/       architecture, requirements, integration contract, presentation PDF, cahier des charges
+notebooks/  SentinelAI_Full_Pipeline.ipynb (Colab, full documented pipeline)
 ```
 
 ## Collaboration workflow
@@ -118,7 +150,13 @@ Rules:
 
 ## Evaluation
 
-Metrics (Accuracy, Precision, Recall, F1, False Positive Rate, confusion matrix) will be
-reported here **only after** running `ml/evaluate.py` on KDDTest+.
+KDDTest+ confusion matrix (v1, threshold 0.40, 22,544 connections):
 
-_Not yet computed._
+|  | Predicted Normal | Predicted Attack |
+|---|---:|---:|
+| **Actual Normal** | 9,438 | 273 |
+| **Actual Attack** | 4,257 | 8,576 |
+
+Detection by family on KDDTest+: DoS 0.873 · Probe 0.774 · R2L 0.064 · U2R 0.075.
+Full results and their sources: [docs/v2_results.md](docs/v2_results.md),
+[docs/slides_numbers.md](docs/slides_numbers.md), and the Colab notebook above.
