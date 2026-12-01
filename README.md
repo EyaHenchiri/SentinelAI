@@ -17,6 +17,80 @@ Built in 12 hours at the **Hackathon Cybersécurité & Intelligence Artificielle
 | 📊 Presentation (PDF) | [docs/SentinelAI_presentation.pdf](SentinelAI_presentation.pdf) |
 | 📋 Cahier des charges (challenge spec) | [docs/cahier_des_charges.html](cahier_des_charges.html) · [view rendered](https://htmlpreview.github.io/?https://github.com/EyaHenchiri/SentinelAI/blob/main/cahier_des_charges.html) |
 
+## ✅ What was asked vs what we delivered
+ 
+Checked against the official [cahier des charges](docs/cahier_des_charges.html).
+✅ done · ⚠️ partly done · ❌ not done
+ 
+### 1. Required by the cahier des charges
+ 
+**Data and machine learning**
+ 
+| | Requirement | How we did it |
+|:-:|---|---|
+| ✅ | Explore and prepare NSL-KDD (41 features) | EDA: column types, imbalance, skewed bytes, constant column, train/test shift (notebook §3–5) |
+| ✅ | Encode categorical variables, normalise if needed | `OneHotEncoder(handle_unknown="ignore")` + `StandardScaler` (for Logistic Regression) inside a `ColumnTransformer` |
+| ✅ | Transformations fitted on training data only (no leakage) | Everything sits in one scikit-learn `Pipeline` fitted on the train split; `difficulty` is never used as an input |
+| ✅ | Use KDDTrain+ for training/validation, KDDTest+ for the final evaluation | 80/20 split of KDDTrain+, stratified by attack family; KDDTest+ used once, after freezing |
+| ✅ | KDDTest-21 (optional) | Evaluated: F1 0.706, FPR 12.6 % |
+| ✅ | Train and compare at least two models | Three: Logistic Regression, Random Forest, XGBoost |
+| ✅ | Compare Accuracy, Precision, Recall, F1, confusion matrix | All reported, plus the false positive rate and recall per family |
+| ✅ | Choose a model with false positives and minority classes in mind | Rule fixed in advance: highest F1 with validation FPR ≤ 1 %, with R2L/U2R recall checked → XGBoost, threshold 0.40 |
+| ✅ | Binary detection Normal / Attack (mandatory) | `label` field of `/predict` |
+ 
+**Application and dashboard**
+ 
+| | Requirement | How we did it |
+|:-:|---|---|
+| ✅ | Python/FastAPI backend | `backend/main.py`: `/health`, `/predict`, `/history`, `/export` |
+| ✅ | Frontend of your choice | Streamlit, 4 pages: Scan, History, Performance, About |
+| ✅ | Import a CSV that follows the expected schema | Upload + strict validation; invalid files get HTTP 422 with the list of errors, files over 10 MB get 413 |
+| ✅ | Run the classification | `/predict` on the frozen pipeline |
+| ✅ | Results row by row + Normal / Attack totals | Results table and KPI cards |
+| ✅ | At least one chart | Plotly charts of the attack breakdown |
+| ✅ | Dashboard: total connections, normal, attacks, breakdown | Shown on the Scan page |
+| ✅ | Reproducible local demo | Fixed seed 42, pinned versions, `data/demo_replay.csv`, demo files with invalid inputs |
+ 
+**Deliverables and rules**
+ 
+| | Requirement | How we did it |
+|:-:|---|---|
+| ✅ | Git repository | This repo |
+| ✅ | README with install and run steps | This file |
+| ✅ | Training notebook or script + saved pipeline | `ml/train.py` + [Colab notebook](notebooks/SentinelAI_Full_Pipeline.ipynb) + `models/pipeline.joblib` |
+| ✅ | Working app + table of real metrics | The app's Performance page; metrics are generated from JSON outputs, none typed by hand |
+| ✅ | Final presentation, 5 slides max | [Cover + 5 slides (PDF)](docs/SentinelAI_presentation.pdf) |
+| ✅ | Do not tune on the final test set | Model, threshold, weights and anomaly threshold were all chosen on validation data |
+| ✅ | Reported results come from experiments we actually ran | The notebook reruns everything and checks it against the slides |
+ 
+### 2. Bonus features (optional in the cahier)
+ 
+| | Bonus | Status |
+|:-:|---|---|
+| ✅ | Multiclass classification of attacks | 5-class XGBoost (normal / DoS / Probe / R2L / U2R) gives the family of each alert |
+| ✅ | Analysis history | Stored in SQLite, History page |
+| ✅ | CSV and PDF export | `GET /export/{id}?format=csv\|pdf`, in English or French |
+| ✅ | Visual alerts | Colour-coded statuses: Normal / Attack / Suspicious |
+| ❌ | Calibrated probabilities | Not done. The score is not calibrated (`score_calibrated: false`), so the app calls it a "detection score", not a probability |
+| ⚠️ | Interactive model comparison | The Performance page compares the 3 models and explains the selection rule, but it is not an interactive tool |
+| ✅ | Interpretability of predictions | TreeSHAP: the top 5 reasons behind each alert |
+ 
+### 3. Our innovations (beyond the cahier des charges)
+ 
+| | Innovation | Why it matters |
+|:-:|---|---|
+| 💡 | **Hybrid engine: XGBoost + Isolation Forest** | The Isolation Forest learns only what normal traffic looks like, so it can flag attacks no one has seen yet. Detection of the 17 never-seen attack types: **0.415 → 0.600**; test F1 **0.791 → 0.829** |
+| 💡 | **Third alert status: "Suspicious unknown activity"** | Rows the classifier calls normal but the anomaly detector finds unusual. On KDDTest+, 96.9 % of these rows are real attacks |
+| 💡 | **Generalization study (LOAO / LOFO)** | We retrained without one attack type (LOAO) or one whole family (LOFO), using KDDTrain+ only, to simulate never-seen attacks. This explained the drop on the test set: the model memorizes the attacks it has seen |
+| 💡 | **Protocol committed before the experiment** | The hybrid's decision rule was committed to Git before we ran it, and the test was run once |
+| 💡 | **Statistical rigor** | McNemar tests (e.g. family weighting: p = 0.63, no real gain), exact Clopper-Pearson confidence intervals |
+| 💡 | **Exact TreeSHAP** | XGBoost's built-in TreeSHAP matches the served score to 1e-6 (the `shap` package was off by up to 1e-3). A test checks it |
+| 💡 | **Model integrity** | SHA-256 of the pipeline checked against `manifest.json` before loading, since joblib files can run code |
+| 💡 | **Safety switch** | `SENTINEL_NOVELTY=0` falls back to v1 only, with no code change |
+| 💡 | **Honest demo** | The demo file includes missed attacks and one false alarm, each with its explanation |
+| 💡 | **Bilingual app** | English and French interface and PDF reports |
+| 💡 | **190 automated tests** | ML, API, CSV validation, detector, explanations, frontend |
+
 ## Key results
 
 The notebook reproduces every number below (seed 42, scikit-learn 1.5.2, XGBoost 2.1.3).
