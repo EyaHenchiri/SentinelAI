@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cahier des charges — Hackathon Cybersécurité &amp; IA (IDS NSL-KDD)</title>
+<style>
+  :root {
+    --navy: #1f2d4a; --ink: #1d2433; --muted: #5b6475; --line: #d9dee7;
+    --band: #eef3f1; --accent: #2f6db5; --paper: #ffffff; --bg: #f4f6f9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  main { max-width: 900px; margin: 32px auto; background: var(--paper); padding: 48px 56px;
+         border: 1px solid var(--line); border-radius: 6px; }
+  header { border-bottom: 3px solid var(--navy); padding-bottom: 18px; margin-bottom: 28px; }
+  h1 { margin: 0; font-size: 2rem; letter-spacing: .08em; color: var(--navy); }
+  .subtitle { margin: 6px 0 16px; color: var(--accent); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: .95rem; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; font-size: .95rem; }
+  .meta dt { font-weight: 600; color: var(--muted); }
+  .meta dd { margin: 0; }
+  h2 { color: var(--navy); font-size: 1.25rem; margin: 34px 0 10px; }
+  h2 span { color: var(--accent); margin-right: 6px; }
+  p { margin: 8px 0; }
+  ul { margin: 6px 0; padding-left: 22px; }
+  li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 8px; font-size: .95rem; }
+  th { background: var(--navy); color: #fff; text-align: left; padding: 9px 12px; font-weight: 600; }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  tbody tr:nth-child(even) td { background: var(--band); }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tr.total td { font-weight: 700; border-top: 2px solid var(--navy); background: #fff !important; }
+  .mission { margin: 10px 0; }
+  .mission b { color: var(--navy); }
+  .note { font-size: .95rem; color: var(--muted); }
+  footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted);
+           display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 700px) { main { padding: 28px 20px; margin: 0; border-radius: 0; } }
+  @media print { body { background: #fff; } main { border: 0; margin: 0; padding: 0; max-width: none; }
+                 h2 { break-after: avoid; } table, .mission { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>CAHIER DES CHARGES</h1>
+  <div class="subtitle">Hackathon Cybersécurité &amp; Intelligence Artificielle</div>
+  <dl class="meta">
+    <dt>Challenge</dt><dd>AI-Powered Intrusion Detection System (IDS)</dd>
+    <dt>Thème</dt><dd>Détection intelligente des intrusions réseau avec NSL-KDD</dd>
+    <dt>Durée</dt><dd>24 heures &nbsp;|&nbsp; Équipes : 2 à 4 participants &nbsp;|&nbsp; Niveau : Intermédiaire</dd>
+  </dl>
+</header>
+
+<h2><span>1.</span>Contexte et problématique</h2>
+<p>Les réseaux informatiques sont exposés à des comportements malveillants variés. Ce challenge propose de concevoir un prototype de système de détection d’intrusions (IDS) utilisant des techniques de Machine Learning afin de distinguer les connexions normales des connexions suspectes à partir du dataset NSL-KDD.</p>
+
+<h2><span>2.</span>Objectif général</h2>
+<p>Développer en 24 heures une application fonctionnelle qui importe des enregistrements réseau, réalise des prédictions à partir d’un modèle entraîné et présente les résultats dans un tableau de bord clair.</p>
+
+<h2><span>3.</span>Objectifs spécifiques</h2>
+<ul>
+  <li>Explorer et préparer les données NSL-KDD.</li>
+  <li>Entraîner et comparer au moins deux algorithmes de classification.</li>
+  <li>Effectuer une détection binaire : Normal / Attack.</li>
+  <li>Intégrer le modèle retenu dans une application avec interface utilisateur.</li>
+  <li>Visualiser les prédictions et les statistiques et présenter une démonstration au jury.</li>
+</ul>
+
+<h2><span>4.</span>Données imposées : NSL-KDD</h2>
+<table>
+  <thead><tr><th>Fichier</th><th>Usage</th></tr></thead>
+  <tbody>
+    <tr><td>KDDTrain+</td><td>Entraînement et validation</td></tr>
+    <tr><td>KDDTest+</td><td>Évaluation finale</td></tr>
+    <tr><td>KDDTest-21</td><td>Évaluation complémentaire facultative</td></tr>
+  </tbody>
+</table>
+<p class="note">Classes : Normal, DoS (déni de service), Probe (reconnaissance), R2L (accès distant non autorisé), U2R (élévation de privilèges). La classification binaire est obligatoire ; la classification multiclasse est facultative.</p>
+
+<h2><span>5.</span>Missions des participants</h2>
+<p class="mission"><b>Mission 1 — Prétraitement :</b> charger les données, explorer les 41 caractéristiques, encoder les variables catégorielles, appliquer si nécessaire une normalisation et préparer les étiquettes. Les transformations sont ajustées uniquement sur l’entraînement pour éviter la fuite de données.</p>
+<p class="mission"><b>Mission 2 — Intelligence artificielle :</b> entraîner au moins deux modèles parmi Logistic Regression, Decision Tree, Random Forest, SVM, KNN ou XGBoost. Comparer Accuracy, Precision, Recall, F1-score et matrice de confusion. Choisir le modèle en tenant compte des faux positifs et des classes minoritaires.</p>
+<p class="mission"><b>Mission 3 — Application :</b> créer un prototype avec Python/FastAPI recommandé et un frontend au choix (HTML/CSS/JS, React, Streamlit ou équivalent). Il doit importer un CSV, effectuer les prédictions, afficher un tableau des résultats et au moins un graphique.</p>
+<p class="mission"><b>Mission 4 — Tableau de bord :</b> afficher le nombre total de connexions, le nombre de connexions normales, le nombre d’attaques détectées et une visualisation de leur répartition.</p>
+
+<h2><span>6.</span>Architecture technique recommandée</h2>
+<table>
+  <thead><tr><th>Couche</th><th>Technologies / responsabilités</th></tr></thead>
+  <tbody>
+    <tr><td>Données</td><td>NSL-KDD, Pandas, NumPy</td></tr>
+    <tr><td>IA</td><td>Scikit-learn, modèles et pipeline sauvegardés</td></tr>
+    <tr><td>API</td><td>FastAPI, endpoints de prédiction et validation</td></tr>
+    <tr><td>Interface</td><td>HTML/CSS/JavaScript ou framework au choix</td></tr>
+    <tr><td>Visualisation</td><td>Graphiques, statistiques et résultats CSV</td></tr>
+  </tbody>
+</table>
+<p class="note">Le dataset sert à l’entraînement et à l’évaluation hors ligne ; l’application exploite ensuite le modèle sauvegardé pour analyser de nouveaux enregistrements compatibles.</p>
+
+<h2><span>7.</span>Fonctionnalités obligatoires</h2>
+<ul>
+  <li>Importer un fichier CSV conforme au schéma attendu.</li>
+  <li>Lancer la classification des enregistrements.</li>
+  <li>Afficher les résultats ligne par ligne et les totaux Normal / Attack.</li>
+  <li>Présenter au moins un graphique synthétique.</li>
+  <li>Permettre une démonstration locale reproductible.</li>
+</ul>
+
+<h2><span>8.</span>Fonctionnalités bonus</h2>
+<ul>
+  <li>Classification multiclasse des attaques.</li>
+  <li>Historique des analyses et export CSV/PDF.</li>
+  <li>Alertes visuelles et probabilités calibrées si disponibles.</li>
+  <li>Comparaison interactive de modèles et interprétabilité des prédictions.</li>
+</ul>
+
+<h2><span>9.</span>Planning du hackathon (24 heures)</h2>
+<table>
+  <thead><tr><th>Phase</th><th class="num">Durée</th><th>Activités</th></tr></thead>
+  <tbody>
+    <tr><td>Lancement</td><td class="num">1 h</td><td>Présentation et constitution des équipes</td></tr>
+    <tr><td>Préparation</td><td class="num">3 h</td><td>Exploration et prétraitement</td></tr>
+    <tr><td>Machine Learning</td><td class="num">5 h</td><td>Entraînement et évaluation</td></tr>
+    <tr><td>Développement</td><td class="num">7 h</td><td>API et interface</td></tr>
+    <tr><td>Intégration</td><td class="num">4 h</td><td>Tests et corrections</td></tr>
+    <tr><td>Finalisation</td><td class="num">2 h</td><td>Documentation et présentation</td></tr>
+    <tr><td>Jury</td><td class="num">2 h</td><td>Démonstrations et notation</td></tr>
+  </tbody>
+</table>
+
+<h2><span>10.</span>Barème du jury</h2>
+<table>
+  <thead><tr><th>Critère</th><th class="num">Points</th></tr></thead>
+  <tbody>
+    <tr><td>Performance du modèle IA : Recall, F1, faux positifs, évaluation correcte</td><td class="num">30</td></tr>
+    <tr><td>Fonctionnalités de l’application</td><td class="num">25</td></tr>
+    <tr><td>Qualité technique et fiabilité du code</td><td class="num">20</td></tr>
+    <tr><td>Interface et expérience utilisateur</td><td class="num">15</td></tr>
+    <tr><td>Présentation et innovation</td><td class="num">10</td></tr>
+    <tr class="total"><td>TOTAL</td><td class="num">100</td></tr>
+  </tbody>
+</table>
+
+<h2><span>11.</span>Livrables attendus</h2>
+<ul>
+  <li>Dépôt Git ou archive ZIP du code source.</li>
+  <li>README avec instructions d’installation et d’exécution.</li>
+  <li>Notebook ou script d’entraînement et pipeline sauvegardé.</li>
+  <li>Application démontrable et tableau des métriques réelles.</li>
+  <li>Présentation finale de cinq diapositives maximum.</li>
+</ul>
+
+<h2><span>12.</span>Règles du challenge</h2>
+<ul>
+  <li>NSL-KDD est obligatoire ; les bibliothèques open source sont autorisées.</li>
+  <li>Les modèles doivent être réellement entraînés et évalués.</li>
+  <li>Ne pas utiliser le jeu de test final pour régler les hyperparamètres.</li>
+  <li>Les résultats annoncés doivent correspondre à des expériences exécutées.</li>
+  <li>Les expérimentations restent limitées aux données et environnements autorisés.</li>
+  <li>Chaque équipe doit pouvoir expliquer ses choix et présenter son prototype.</li>
+</ul>
+
+<h2><span>13.</span>Critères de réussite</h2>
+<p>Le prototype est considéré comme abouti lorsqu’il peut charger un CSV NSL-KDD, appliquer un pipeline de prétraitement cohérent, produire des prédictions, afficher un tableau de bord et présenter des métriques vérifiables lors de la soutenance.</p>
+
+<h2><span>14.</span>Limites et perspectives</h2>
+<p>NSL-KDD est un jeu de données historique. Le prototype démontre la classification de connexions réseau, mais ne constitue pas un IDS de production surveillant automatiquement le trafic réel. Des évolutions pourront intégrer des données plus récentes, une capture réseau autorisée et une analyse quasi temps réel.</p>
+
+<footer>
+  <span>Hackathon IDS — NSL-KDD | Cahier des charges</span>
+  <span>Retranscrit du document papier remis aux équipes</span>
+</footer>
+</main>
+</body>
+</html>
