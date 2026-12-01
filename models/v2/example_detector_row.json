@@ -1,0 +1,50 @@
+{
+  "row": 1,
+  "label": "Attack",
+  "attack_probability": 0.9939423203468323,
+  "risk_score": 99,
+  "attack_category": "R2L",
+  "top_features": [
+    {
+      "feature": "src_bytes",
+      "value": 3.0925,
+      "direction": "towards_attack",
+      "feature_value": 334,
+      "reason": "bytes sent by the source = 334: pushes the score towards Attack. Context: unusual payload sizes appear in floods, buffer overflows or data transfers."
+    },
+    {
+      "feature": "dst_host_same_src_port_rate",
+      "value": 2.1569,
+      "direction": "towards_attack",
+      "feature_value": 1.0,
+      "reason": "share of the host's connections from the same source port = 1.0: pushes the score towards Attack. Context: high values are often seen in scans and floods."
+    },
+    {
+      "feature": "dst_bytes",
+      "value": 1.8672,
+      "direction": "towards_attack",
+      "feature_value": 0,
+      "reason": "bytes sent back by the destination = 0: pushes the score towards Attack. Context: very small replies are common in scans and floods."
+    },
+    {
+      "feature": "dst_host_srv_count",
+      "value": 0.8378,
+      "direction": "towards_attack",
+      "feature_value": 23,
+      "reason": "connections to the same destination service (last 100) = 23: pushes the score towards Attack. Context: low values with a high host count suggest scanning."
+    },
+    {
+      "feature": "logged_in",
+      "value": -0.6982,
+      "direction": "towards_normal",
+      "feature_value": 1,
+      "reason": "successful login (1 = yes) = 1: pushes the score towards Normal. Context: attacks that need a session vs. attacks that never log in."
+    }
+  ],
+  "status": "detected_attack",
+  "status_label": "Detected Attack",
+  "anomaly_score": 0.40086653598780503,
+  "anomaly_threshold": 0.554485856940226,
+  "detection_source": "xgboost",
+  "recommended_action": "Review authentication logs, failed logins and remote sessions; reset exposed credentials if needed."
+}

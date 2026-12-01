@@ -1,0 +1,1143 @@
+{
+  "description": "Generalization to unseen attacks inside KDDTrain+ (KDDTest+ not used).",
+  "developed_after_observing_v1_test_results": true,
+  "model_recipe": "v1 XGBoost (same hyperparameters), retrained per fold",
+  "threshold": 0.4,
+  "threshold_source": "frozen v1 config (not tuned on held-out rows)",
+  "held_out_rows": "all KDDTrain+ rows of the held-out group; none used for fitting",
+  "fpr_rows": "normal rows of the validation split",
+  "ci_method": "Clopper-Pearson exact 95%",
+  "loao": {
+    "per_type": [
+      {
+        "held_out": "back",
+        "family": "DoS",
+        "detection": {
+          "detected": 0,
+          "n": 956,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0038512254525673957
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0007424456158586384,
+          "fp": 10,
+          "n_normal": 13469,
+          "ci95": [
+            0.0003560871190190055,
+            0.0013649586624146944
+          ]
+        },
+        "rows_removed_from_training": 752,
+        "fit_seconds": 3.6
+      },
+      {
+        "held_out": "buffer_overflow",
+        "family": "U2R",
+        "detection": {
+          "detected": 19,
+          "n": 30,
+          "rate": 0.6333333333333333,
+          "ci95": [
+            0.4385598490119576,
+            0.8007013749879859
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0007424456158586384,
+          "fp": 10,
+          "n_normal": 13469,
+          "ci95": [
+            0.0003560871190190055,
+            0.0013649586624146944
+          ]
+        },
+        "rows_removed_from_training": 24,
+        "fit_seconds": 3.4
+      },
+      {
+        "held_out": "ftp_write",
+        "family": "R2L",
+        "detection": {
+          "detected": 5,
+          "n": 8,
+          "rate": 0.625,
+          "ci95": [
+            0.2448632163664999,
+            0.9147665858624069
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0007424456158586384,
+          "fp": 10,
+          "n_normal": 13469,
+          "ci95": [
+            0.0003560871190190055,
+            0.0013649586624146944
+          ]
+        },
+        "rows_removed_from_training": 7,
+        "fit_seconds": 3.0
+      },
+      {
+        "held_out": "guess_passwd",
+        "family": "R2L",
+        "detection": {
+          "detected": 1,
+          "n": 53,
+          "rate": 0.018867924528301886,
+          "ci95": [
+            0.00047758041250925214,
+            0.10070152676914625
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.000890934739030366,
+          "fp": 12,
+          "n_normal": 13469,
+          "ci95": [
+            0.00046044102948856086,
+            0.0015557659642542198
+          ]
+        },
+        "rows_removed_from_training": 46,
+        "fit_seconds": 3.2
+      },
+      {
+        "held_out": "imap",
+        "family": "R2L",
+        "detection": {
+          "detected": 8,
+          "n": 11,
+          "rate": 0.7272727272727273,
+          "ci95": [
+            0.39025744042757876,
+            0.9397822658272428
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0008166901774445021,
+          "fp": 11,
+          "n_normal": 13469,
+          "ci95": [
+            0.0004077570545272737,
+            0.0014608133652820067
+          ]
+        },
+        "rows_removed_from_training": 11,
+        "fit_seconds": 3.4
+      },
+      {
+        "held_out": "ipsweep",
+        "family": "Probe",
+        "detection": {
+          "detected": 3159,
+          "n": 3599,
+          "rate": 0.8777438177271464,
+          "ci95": [
+            0.8665949001878215,
+            0.8882750312061006
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0007424456158586384,
+          "fp": 10,
+          "n_normal": 13469,
+          "ci95": [
+            0.0003560871190190055,
+            0.0013649586624146944
+          ]
+        },
+        "rows_removed_from_training": 2832,
+        "fit_seconds": 3.9
+      },
+      {
+        "held_out": "land",
+        "family": "DoS",
+        "detection": {
+          "detected": 3,
+          "n": 18,
+          "rate": 0.16666666666666666,
+          "ci95": [
+            0.03578508312157215,
+            0.4141774913947762
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0005197119311010468,
+          "fp": 7,
+          "n_normal": 13469,
+          "ci95": [
+            0.00020897586612513458,
+            0.001070510171222942
+          ]
+        },
+        "rows_removed_from_training": 14,
+        "fit_seconds": 3.7
+      },
+      {
+        "held_out": "loadmodule",
+        "family": "U2R",
+        "detection": {
+          "detected": 7,
+          "n": 9,
+          "rate": 0.7777777777777778,
+          "ci95": [
+            0.3999064262836879,
+            0.9718550265221126
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0006682010542727745,
+          "fp": 9,
+          "n_normal": 13469,
+          "ci95": [
+            0.00030558814451803456,
+            0.001268073063226339
+          ]
+        },
+        "rows_removed_from_training": 7,
+        "fit_seconds": 2.9
+      },
+      {
+        "held_out": "multihop",
+        "family": "R2L",
+        "detection": {
+          "detected": 5,
+          "n": 7,
+          "rate": 0.7142857142857143,
+          "ci95": [
+            0.2904208637373425,
+            0.9633074338239144
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0008166901774445021,
+          "fp": 11,
+          "n_normal": 13469,
+          "ci95": [
+            0.0004077570545272737,
+            0.0014608133652820067
+          ]
+        },
+        "rows_removed_from_training": 6,
+        "fit_seconds": 3.0
+      },
+      {
+        "held_out": "neptune",
+        "family": "DoS",
+        "detection": {
+          "detected": 29458,
+          "n": 41214,
+          "rate": 0.7147571213665259,
+          "ci95": [
+            0.7103707103738911,
+            0.7191132589782531
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0008166901774445021,
+          "fp": 11,
+          "n_normal": 13469,
+          "ci95": [
+            0.0004077570545272737,
+            0.0014608133652820067
+          ]
+        },
+        "rows_removed_from_training": 32993,
+        "fit_seconds": 2.3
+      },
+      {
+        "held_out": "nmap",
+        "family": "Probe",
+        "detection": {
+          "detected": 1246,
+          "n": 1493,
+          "rate": 0.8345612860013396,
+          "ci95": [
+            0.81472458281502,
+            0.8530718460406865
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0005939564926869107,
+          "fp": 8,
+          "n_normal": 13469,
+          "ci95": [
+            0.00025646202061598076,
+            0.0011699938173321035
+          ]
+        },
+        "rows_removed_from_training": 1180,
+        "fit_seconds": 3.1
+      },
+      {
+        "held_out": "perl",
+        "family": "U2R",
+        "detection": {
+          "detected": 0,
+          "n": 3,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.7075982261787133
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0006682010542727745,
+          "fp": 9,
+          "n_normal": 13469,
+          "ci95": [
+            0.00030558814451803456,
+            0.001268073063226339
+          ]
+        },
+        "rows_removed_from_training": 2,
+        "fit_seconds": 3.1
+      },
+      {
+        "held_out": "phf",
+        "family": "R2L",
+        "detection": {
+          "detected": 0,
+          "n": 4,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.6023646356164858
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0008166901774445021,
+          "fp": 11,
+          "n_normal": 13469,
+          "ci95": [
+            0.0004077570545272737,
+            0.0014608133652820067
+          ]
+        },
+        "rows_removed_from_training": 2,
+        "fit_seconds": 3.3
+      },
+      {
+        "held_out": "pod",
+        "family": "DoS",
+        "detection": {
+          "detected": 198,
+          "n": 201,
+          "rate": 0.9850746268656716,
+          "ci95": [
+            0.9570035947982143,
+            0.9969113892223053
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0009651793006162299,
+          "fp": 13,
+          "n_normal": 13469,
+          "ci95": [
+            0.0005140142425073022,
+            0.0016499204567740518
+          ]
+        },
+        "rows_removed_from_training": 166,
+        "fit_seconds": 3.2
+      },
+      {
+        "held_out": "portsweep",
+        "family": "Probe",
+        "detection": {
+          "detected": 2815,
+          "n": 2931,
+          "rate": 0.9604230638007506,
+          "ci95": [
+            0.9527198776730127,
+            0.9671886499710025
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0009651793006162299,
+          "fp": 13,
+          "n_normal": 13469,
+          "ci95": [
+            0.0005140142425073022,
+            0.0016499204567740518
+          ]
+        },
+        "rows_removed_from_training": 2374,
+        "fit_seconds": 3.0
+      },
+      {
+        "held_out": "rootkit",
+        "family": "U2R",
+        "detection": {
+          "detected": 1,
+          "n": 10,
+          "rate": 0.1,
+          "ci95": [
+            0.002528578544462573,
+            0.4450161170281953
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0007424456158586384,
+          "fp": 10,
+          "n_normal": 13469,
+          "ci95": [
+            0.0003560871190190055,
+            0.0013649586624146944
+          ]
+        },
+        "rows_removed_from_training": 9,
+        "fit_seconds": 3.2
+      },
+      {
+        "held_out": "satan",
+        "family": "Probe",
+        "detection": {
+          "detected": 3541,
+          "n": 3633,
+          "rate": 0.9746765758326452,
+          "ci95": [
+            0.9690324814796016,
+            0.9795380610732607
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0005197119311010468,
+          "fp": 7,
+          "n_normal": 13469,
+          "ci95": [
+            0.00020897586612513458,
+            0.001070510171222942
+          ]
+        },
+        "rows_removed_from_training": 2939,
+        "fit_seconds": 4.2
+      },
+      {
+        "held_out": "smurf",
+        "family": "DoS",
+        "detection": {
+          "detected": 1,
+          "n": 2646,
+          "rate": 0.0003779289493575208,
+          "ci95": [
+            9.568286799573479e-06,
+            0.0021038671777917134
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0006682010542727745,
+          "fp": 9,
+          "n_normal": 13469,
+          "ci95": [
+            0.00030558814451803456,
+            0.001268073063226339
+          ]
+        },
+        "rows_removed_from_training": 2102,
+        "fit_seconds": 3.7
+      },
+      {
+        "held_out": "spy",
+        "family": "R2L",
+        "detection": {
+          "detected": 0,
+          "n": 2,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.841886116991607
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0008166901774445021,
+          "fp": 11,
+          "n_normal": 13469,
+          "ci95": [
+            0.0004077570545272737,
+            0.0014608133652820067
+          ]
+        },
+        "rows_removed_from_training": 1,
+        "fit_seconds": 3.2
+      },
+      {
+        "held_out": "teardrop",
+        "family": "DoS",
+        "detection": {
+          "detected": 878,
+          "n": 892,
+          "rate": 0.984304932735426,
+          "ci95": [
+            0.9738064366379604,
+            0.991393489240673
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0007424456158586384,
+          "fp": 10,
+          "n_normal": 13469,
+          "ci95": [
+            0.0003560871190190055,
+            0.0013649586624146944
+          ]
+        },
+        "rows_removed_from_training": 714,
+        "fit_seconds": 3.1
+      },
+      {
+        "held_out": "warezclient",
+        "family": "R2L",
+        "detection": {
+          "detected": 0,
+          "n": 890,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.004136230512508188
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0011879129853738213,
+          "fp": 16,
+          "n_normal": 13469,
+          "ci95": [
+            0.0006791425485049155,
+            0.001928381336804933
+          ]
+        },
+        "rows_removed_from_training": 709,
+        "fit_seconds": 3.2
+      },
+      {
+        "held_out": "warezmaster",
+        "family": "R2L",
+        "detection": {
+          "detected": 18,
+          "n": 20,
+          "rate": 0.9,
+          "ci95": [
+            0.6830172859809209,
+            0.9876514728297041
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0007424456158586384,
+          "fp": 10,
+          "n_normal": 13469,
+          "ci95": [
+            0.0003560871190190055,
+            0.0013649586624146944
+          ]
+        },
+        "rows_removed_from_training": 14,
+        "fit_seconds": 3.1
+      }
+    ],
+    "per_family": {
+      "DoS": {
+        "types": 6,
+        "pooled": {
+          "detected": 30538,
+          "n": 45927,
+          "rate": 0.6649247719206567,
+          "ci95": [
+            0.6605866693139488,
+            0.6692420186743872
+          ]
+        },
+        "macro_mean_rate": 0.4751968794306079
+      },
+      "Probe": {
+        "types": 4,
+        "pooled": {
+          "detected": 10761,
+          "n": 11656,
+          "rate": 0.9232155113246396,
+          "ci95": [
+            0.9182326415022284,
+            0.9279857664292728
+          ]
+        },
+        "macro_mean_rate": 0.9118511858404704
+      },
+      "R2L": {
+        "types": 8,
+        "pooled": {
+          "detected": 37,
+          "n": 995,
+          "rate": 0.0371859296482412,
+          "ci95": [
+            0.026314952165488868,
+            0.050893782609043654
+          ]
+        },
+        "macro_mean_rate": 0.3731782957608429
+      },
+      "U2R": {
+        "types": 4,
+        "pooled": {
+          "detected": 27,
+          "n": 52,
+          "rate": 0.5192307692307693,
+          "ci95": [
+            0.3763134894369868,
+            0.6598808488794331
+          ]
+        },
+        "macro_mean_rate": 0.37777777777777777
+      }
+    },
+    "chart": [
+      {
+        "held_out": "back",
+        "family": "DoS",
+        "n": 956,
+        "detection_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.0038512254525673957,
+        "seen_detection_rate": 1.0,
+        "seen_n": 204
+      },
+      {
+        "held_out": "buffer_overflow",
+        "family": "U2R",
+        "n": 30,
+        "detection_rate": 0.6333333333333333,
+        "ci_low": 0.4385598490119576,
+        "ci_high": 0.8007013749879859,
+        "seen_detection_rate": 1.0,
+        "seen_n": 6
+      },
+      {
+        "held_out": "ftp_write",
+        "family": "R2L",
+        "n": 8,
+        "detection_rate": 0.625,
+        "ci_low": 0.2448632163664999,
+        "ci_high": 0.9147665858624069,
+        "seen_detection_rate": 1.0,
+        "seen_n": 1
+      },
+      {
+        "held_out": "guess_passwd",
+        "family": "R2L",
+        "n": 53,
+        "detection_rate": 0.018867924528301886,
+        "ci_low": 0.00047758041250925214,
+        "ci_high": 0.10070152676914625,
+        "seen_detection_rate": 1.0,
+        "seen_n": 7
+      },
+      {
+        "held_out": "imap",
+        "family": "R2L",
+        "n": 11,
+        "detection_rate": 0.7272727272727273,
+        "ci_low": 0.39025744042757876,
+        "ci_high": 0.9397822658272428,
+        "seen_detection_rate": null,
+        "seen_n": 0
+      },
+      {
+        "held_out": "ipsweep",
+        "family": "Probe",
+        "n": 3599,
+        "detection_rate": 0.8777438177271464,
+        "ci_low": 0.8665949001878215,
+        "ci_high": 0.8882750312061006,
+        "seen_detection_rate": 1.0,
+        "seen_n": 767
+      },
+      {
+        "held_out": "land",
+        "family": "DoS",
+        "n": 18,
+        "detection_rate": 0.16666666666666666,
+        "ci_low": 0.03578508312157215,
+        "ci_high": 0.4141774913947762,
+        "seen_detection_rate": 1.0,
+        "seen_n": 4
+      },
+      {
+        "held_out": "loadmodule",
+        "family": "U2R",
+        "n": 9,
+        "detection_rate": 0.7777777777777778,
+        "ci_low": 0.3999064262836879,
+        "ci_high": 0.9718550265221126,
+        "seen_detection_rate": 1.0,
+        "seen_n": 2
+      },
+      {
+        "held_out": "multihop",
+        "family": "R2L",
+        "n": 7,
+        "detection_rate": 0.7142857142857143,
+        "ci_low": 0.2904208637373425,
+        "ci_high": 0.9633074338239144,
+        "seen_detection_rate": 1.0,
+        "seen_n": 1
+      },
+      {
+        "held_out": "neptune",
+        "family": "DoS",
+        "n": 41214,
+        "detection_rate": 0.7147571213665259,
+        "ci_low": 0.7103707103738911,
+        "ci_high": 0.7191132589782531,
+        "seen_detection_rate": 1.0,
+        "seen_n": 8221
+      },
+      {
+        "held_out": "nmap",
+        "family": "Probe",
+        "n": 1493,
+        "detection_rate": 0.8345612860013396,
+        "ci_low": 0.81472458281502,
+        "ci_high": 0.8530718460406865,
+        "seen_detection_rate": 1.0,
+        "seen_n": 313
+      },
+      {
+        "held_out": "perl",
+        "family": "U2R",
+        "n": 3,
+        "detection_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.7075982261787133,
+        "seen_detection_rate": 1.0,
+        "seen_n": 1
+      },
+      {
+        "held_out": "phf",
+        "family": "R2L",
+        "n": 4,
+        "detection_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.6023646356164858,
+        "seen_detection_rate": 1.0,
+        "seen_n": 2
+      },
+      {
+        "held_out": "pod",
+        "family": "DoS",
+        "n": 201,
+        "detection_rate": 0.9850746268656716,
+        "ci_low": 0.9570035947982143,
+        "ci_high": 0.9969113892223053,
+        "seen_detection_rate": 1.0,
+        "seen_n": 35
+      },
+      {
+        "held_out": "portsweep",
+        "family": "Probe",
+        "n": 2931,
+        "detection_rate": 0.9604230638007506,
+        "ci_low": 0.9527198776730127,
+        "ci_high": 0.9671886499710025,
+        "seen_detection_rate": 0.9964093357271095,
+        "seen_n": 557
+      },
+      {
+        "held_out": "rootkit",
+        "family": "U2R",
+        "n": 10,
+        "detection_rate": 0.1,
+        "ci_low": 0.002528578544462573,
+        "ci_high": 0.4450161170281953,
+        "seen_detection_rate": 0.0,
+        "seen_n": 1
+      },
+      {
+        "held_out": "satan",
+        "family": "Probe",
+        "n": 3633,
+        "detection_rate": 0.9746765758326452,
+        "ci_low": 0.9690324814796016,
+        "ci_high": 0.9795380610732607,
+        "seen_detection_rate": 0.9956772334293948,
+        "seen_n": 694
+      },
+      {
+        "held_out": "smurf",
+        "family": "DoS",
+        "n": 2646,
+        "detection_rate": 0.0003779289493575208,
+        "ci_low": 9.568286799573479e-06,
+        "ci_high": 0.0021038671777917134,
+        "seen_detection_rate": 1.0,
+        "seen_n": 544
+      },
+      {
+        "held_out": "spy",
+        "family": "R2L",
+        "n": 2,
+        "detection_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.841886116991607,
+        "seen_detection_rate": 0.0,
+        "seen_n": 1
+      },
+      {
+        "held_out": "teardrop",
+        "family": "DoS",
+        "n": 892,
+        "detection_rate": 0.984304932735426,
+        "ci_low": 0.9738064366379604,
+        "ci_high": 0.991393489240673,
+        "seen_detection_rate": 1.0,
+        "seen_n": 178
+      },
+      {
+        "held_out": "warezclient",
+        "family": "R2L",
+        "n": 890,
+        "detection_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.004136230512508188,
+        "seen_detection_rate": 0.994475138121547,
+        "seen_n": 181
+      },
+      {
+        "held_out": "warezmaster",
+        "family": "R2L",
+        "n": 20,
+        "detection_rate": 0.9,
+        "ci_low": 0.6830172859809209,
+        "ci_high": 0.9876514728297041,
+        "seen_detection_rate": 1.0,
+        "seen_n": 6
+      }
+    ]
+  },
+  "lofo": {
+    "per_family": [
+      {
+        "held_out": "DoS",
+        "family": "DoS",
+        "detection": {
+          "detected": 22206,
+          "n": 45927,
+          "rate": 0.4835064341237181,
+          "ci95": [
+            0.4789263801745193,
+            0.48808857341052947
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0003712228079293192,
+          "fp": 5,
+          "n_normal": 13469,
+          "ci95": [
+            0.00012054567038029405,
+            0.0008660957675149642
+          ]
+        },
+        "rows_removed_from_training": 36741,
+        "fit_seconds": 2.8
+      },
+      {
+        "held_out": "Probe",
+        "family": "Probe",
+        "detection": {
+          "detected": 4549,
+          "n": 11656,
+          "rate": 0.3902711050102951,
+          "ci95": [
+            0.38140079098084523,
+            0.39919625535590847
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0007424456158586384,
+          "fp": 10,
+          "n_normal": 13469,
+          "ci95": [
+            0.0003560871190190055,
+            0.0013649586624146944
+          ]
+        },
+        "rows_removed_from_training": 9325,
+        "fit_seconds": 3.1
+      },
+      {
+        "held_out": "R2L",
+        "family": "R2L",
+        "detection": {
+          "detected": 18,
+          "n": 995,
+          "rate": 0.018090452261306532,
+          "ci95": [
+            0.01075589950069805,
+            0.028440495819247662
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0008166901774445021,
+          "fp": 11,
+          "n_normal": 13469,
+          "ci95": [
+            0.0004077570545272737,
+            0.0014608133652820067
+          ]
+        },
+        "rows_removed_from_training": 796,
+        "fit_seconds": 4.3
+      },
+      {
+        "held_out": "U2R",
+        "family": "U2R",
+        "detection": {
+          "detected": 9,
+          "n": 52,
+          "rate": 0.17307692307692307,
+          "ci95": [
+            0.08232568544209104,
+            0.303280106103133
+          ]
+        },
+        "false_positive_rate": {
+          "rate": 0.0005939564926869107,
+          "fp": 8,
+          "n_normal": 13469,
+          "ci95": [
+            0.00025646202061598076,
+            0.0011699938173321035
+          ]
+        },
+        "rows_removed_from_training": 42,
+        "fit_seconds": 4.0
+      }
+    ],
+    "chart": [
+      {
+        "held_out": "DoS",
+        "family": "DoS",
+        "n": 45927,
+        "detection_rate": 0.4835064341237181,
+        "ci_low": 0.4789263801745193,
+        "ci_high": 0.48808857341052947
+      },
+      {
+        "held_out": "Probe",
+        "family": "Probe",
+        "n": 11656,
+        "detection_rate": 0.3902711050102951,
+        "ci_low": 0.38140079098084523,
+        "ci_high": 0.39919625535590847
+      },
+      {
+        "held_out": "R2L",
+        "family": "R2L",
+        "n": 995,
+        "detection_rate": 0.018090452261306532,
+        "ci_low": 0.01075589950069805,
+        "ci_high": 0.028440495819247662
+      },
+      {
+        "held_out": "U2R",
+        "family": "U2R",
+        "n": 52,
+        "detection_rate": 0.17307692307692307,
+        "ci_low": 0.08232568544209104,
+        "ci_high": 0.303280106103133
+      }
+    ]
+  },
+  "seen_reference_v1_validation": {
+    "back": {
+      "detected": 204,
+      "n": 204,
+      "rate": 1.0,
+      "ci95": [
+        0.9820797693375586,
+        1.0
+      ]
+    },
+    "buffer_overflow": {
+      "detected": 6,
+      "n": 6,
+      "rate": 1.0,
+      "ci95": [
+        0.5407418735600995,
+        1.0
+      ]
+    },
+    "ftp_write": {
+      "detected": 1,
+      "n": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.025000000000000022,
+        1.0
+      ]
+    },
+    "guess_passwd": {
+      "detected": 7,
+      "n": 7,
+      "rate": 1.0,
+      "ci95": [
+        0.5903836027749514,
+        1.0
+      ]
+    },
+    "ipsweep": {
+      "detected": 767,
+      "n": 767,
+      "rate": 1.0,
+      "ci95": [
+        0.9952020562679675,
+        1.0
+      ]
+    },
+    "land": {
+      "detected": 4,
+      "n": 4,
+      "rate": 1.0,
+      "ci95": [
+        0.3976353643835142,
+        1.0
+      ]
+    },
+    "loadmodule": {
+      "detected": 2,
+      "n": 2,
+      "rate": 1.0,
+      "ci95": [
+        0.15811388300839305,
+        1.0
+      ]
+    },
+    "multihop": {
+      "detected": 1,
+      "n": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.025000000000000022,
+        1.0
+      ]
+    },
+    "neptune": {
+      "detected": 8221,
+      "n": 8221,
+      "rate": 1.0,
+      "ci95": [
+        0.9995513864552258,
+        1.0
+      ]
+    },
+    "nmap": {
+      "detected": 313,
+      "n": 313,
+      "rate": 1.0,
+      "ci95": [
+        0.9882836202871161,
+        1.0
+      ]
+    },
+    "perl": {
+      "detected": 1,
+      "n": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.025000000000000022,
+        1.0
+      ]
+    },
+    "phf": {
+      "detected": 2,
+      "n": 2,
+      "rate": 1.0,
+      "ci95": [
+        0.15811388300839305,
+        1.0
+      ]
+    },
+    "pod": {
+      "detected": 35,
+      "n": 35,
+      "rate": 1.0,
+      "ci95": [
+        0.8999675644278913,
+        1.0
+      ]
+    },
+    "portsweep": {
+      "detected": 555,
+      "n": 557,
+      "rate": 0.9964093357271095,
+      "ci95": [
+        0.9870899767143481,
+        0.9995648577132008
+      ]
+    },
+    "rootkit": {
+      "detected": 0,
+      "n": 1,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.975
+      ]
+    },
+    "satan": {
+      "detected": 691,
+      "n": 694,
+      "rate": 0.9956772334293948,
+      "ci95": [
+        0.9874194377549984,
+        0.9991076528973237
+      ]
+    },
+    "smurf": {
+      "detected": 544,
+      "n": 544,
+      "rate": 1.0,
+      "ci95": [
+        0.9932419108848782,
+        1.0
+      ]
+    },
+    "spy": {
+      "detected": 0,
+      "n": 1,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.975
+      ]
+    },
+    "teardrop": {
+      "detected": 178,
+      "n": 178,
+      "rate": 1.0,
+      "ci95": [
+        0.9794892252851051,
+        1.0
+      ]
+    },
+    "warezclient": {
+      "detected": 180,
+      "n": 181,
+      "rate": 0.994475138121547,
+      "ci95": [
+        0.9696033886259046,
+        0.9998601323899461
+      ]
+    },
+    "warezmaster": {
+      "detected": 6,
+      "n": 6,
+      "rate": 1.0,
+      "ci95": [
+        0.5407418735600995,
+        1.0
+      ]
+    }
+  }
+}

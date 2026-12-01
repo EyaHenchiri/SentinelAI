@@ -1,0 +1,25 @@
+{
+  "selected_model": "xgboost",
+  "pipeline_file": "pipeline.joblib",
+  "pipeline_sha256": "31e336d9976833bbf43be5d428ab5cdee9f8d49f2b695dfab250a44615b527bf",
+  "threshold": 0.4,
+  "positive_class": 1,
+  "score_calibrated": false,
+  "trained_at": "2026-11-27T21:47:40Z",
+  "training_data": {
+    "file": "KDDTrain+.txt",
+    "sha256": "1b86d2f957b33082081bba410fe129b475efebcc13c9014c3f447c8271aadf95",
+    "train_rows": 100778,
+    "validation_rows": 25195
+  },
+  "split": "train_test_split(test_size=0.2, stratify=family, random_state=42)",
+  "selection_criterion": "max validation F1 subject to FPR <= 0.01",
+  "versions": {
+    "python": "3.11.9",
+    "scikit-learn": "1.5.2",
+    "xgboost": "2.1.3",
+    "joblib": "1.4.2",
+    "numpy": "1.26.4"
+  },
+  "command": "python -m ml.train"
+}
