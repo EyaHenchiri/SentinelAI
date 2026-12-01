@@ -13,7 +13,7 @@ Built in 12 hours at the **Hackathon Cybersécurité & Intelligence Artificielle
 | Resource | Link |
 |---|---|
 | 🎥 Demo video | Loading |
-| 📓 Full ML pipeline (EDA → validation → training → test → hybrid → SHAP) | [notebooks/SentinelAI_Full_Pipeline.ipynb](notebooks/SentinelAI_Full_Pipeline.ipynb) · [Open in Colab](https://colab.research.google.com/github/EyaHenchiri/SentinelAI/blob/main/SentinelAI_Full_Pipeline.ipynb) |
+| 📓 Full ML pipeline (EDA → validation → training → test → hybrid → SHAP) | [notebooks/SentinelAI_Full_Pipeline.ipynb](SentinelAI_Full_Pipeline.ipynb) · [Open in Colab](https://colab.research.google.com/github/EyaHenchiri/SentinelAI/blob/main/SentinelAI_Full_Pipeline.ipynb) |
 | 📊 Presentation (PDF) | [docs/SentinelAI_presentation.pdf](SentinelAI_presentation.pdf) |
 | 📋 Cahier des charges (challenge spec) | [docs/cahier_des_charges.html](cahier_des_charges.html) · [view rendered](https://htmlpreview.github.io/?https://github.com/EyaHenchiri/SentinelAI/blob/main/cahier_des_charges.html) |
 
