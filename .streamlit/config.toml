@@ -1,0 +1,21 @@
+# SentinelAI dashboard (owner: Person 2). Colors match frontend/theme.py.
+
+[theme]
+base = "dark"
+primaryColor = "#22D3EE"
+backgroundColor = "#0A0E14"
+secondaryBackgroundColor = "#111827"
+textColor = "#E5E7EB"
+font = "sans serif"
+
+[server]
+# Serves frontend/static/ at /app/static/ (local Inter + JetBrains Mono fonts, works offline).
+enableStaticServing = true
+# Same limit as the API (MAX_UPLOAD_MB=10), so the upload box shows the real limit.
+maxUploadSize = 10
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

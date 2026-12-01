@@ -91,16 +91,43 @@ Rules:
 - `label = "Attack"` if `attack_probability >= config["threshold"]` else `"Normal"`.
 - `risk_score = round(attack_probability * 100)`, an int from 0 to 100.
 
+Optional keys added by the hybrid detector (`ml.detector.HybridDetector`, see `docs/status-ml.md`,
+"Integration guide"). They are present only when the detector runs (modes `hybrid` and `v1_only`
+below); a `v1_fallback` answer has exactly the keys above. `label` and `attack_probability` are always
+the frozen v1 values, in every mode.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `status` | `"normal_activity"` / `"detected_attack"` / `"suspicious_unknown"` | 3-state result |
+| `status_label` | string | text from the detector |
+| `anomaly_score`, `anomaly_threshold` | float or null | Isolation Forest novelty score (higher = more unusual) and its threshold; null when novelty is off |
+| `detection_source` | `"xgboost"` / `"isolation_forest"` / `"both"` / null | which engine fired |
+| `attack_category` | family or null | only for `detected_attack` |
+| `recommended_action` | string | general defensive suggestion |
+| `novelty_enabled` | bool | `SENTINEL_NOVELTY` at API start |
+| `top_features[*]` | `{feature, value, direction?, feature_value?, reason?}` | SHAP top 5 (`value` in log-odds); `direction` is `"towards_attack"` / `"towards_normal"`; `feature_value` is a number or a text (category); `reason` is plain text |
+
+`suspicious_unknown` means "needs review": the v1 model says Normal but the traffic is unusual. It is
+not an attack and does not change `label`. `attack_probability` is not calibrated: show it as a
+"Detection score", never as a probability.
+
 ## 4. API endpoints
 
 Base URL (local): `http://127.0.0.1:8000`. Pydantic models live in `backend/schemas.py`.
 
 ### `GET /health` (implemented)
 ```json
-{"status": "ok", "version": "0.1.0", "model_loaded": false}
+{"status": "ok", "version": "0.1.0", "model_loaded": true, "model_mode": "hybrid", "model_error": null}
 ```
+`model_mode` and `model_error` are optional additions:
+- `"hybrid"`: v1 + Isolation Forest + multiclass + SHAP (`SENTINEL_NOVELTY=1`, the default);
+- `"v1_only"`: the detector without novelty (`SENTINEL_NOVELTY=0`), no row is suspicious;
+- `"v1_fallback"`: a v2 file is **absent** (or `MODELS_DIR` points outside `models/`), so the v1 model
+  answers alone; `model_error` says why;
+- `null` with `model_loaded: false`: nothing loaded and `/predict` answers `503`. This includes a model
+  file whose SHA-256 does not match its manifest (it is never loaded); `model_error` says why.
 
-### `POST /predict` (TODO)
+### `POST /predict` (implemented)
 Request: `multipart/form-data` with field `file` (CSV, section 2).
 Response `200`:
 ```json
@@ -115,10 +142,10 @@ Response `200`:
   ]
 }
 ```
-Errors: `422` invalid CSV, `503` model not loaded.
-`top_features` (optional SHAP): `[{"feature": "src_bytes", "value": 0.41}]`.
+Errors: `422` invalid CSV, `413` file too large, `503` model not loaded.
+`top_features` (optional SHAP): `[{"feature": "src_bytes", "value": 0.41}]`, plus the optional keys of section 3.
 
-### `GET /metrics` (TODO)
+### `GET /metrics` (implemented)
 Returns the contents of `models/metrics.json`. `503` if the file is missing.
 
 ### `GET /models` (TODO)
@@ -129,11 +156,14 @@ Returns the contents of `models/metrics.json`. `503` if the file is missing.
 ]
 ```
 
-### `GET /history` (TODO)
+### `GET /history` (implemented)
 ```json
 [{"id": 1, "created_at": "2026-01-01T12:00:00Z", "filename": "sample.csv", "total": 3, "attack": 1}]
 ```
 
-### `GET /export/{id}` (TODO)
+### `GET /export/{id}` (implemented)
 Query param `format=csv|pdf` (default `csv`). Returns the file for analysis `id`.
 `404` if `id` doesn't exist.
+Optional query param `lang=en|fr` (default `en`): language of the file's headings and labels only (CSV
+header, PDF titles, status names). The data never changes; texts written by the model (recommended
+actions) stay as they are. Any other value answers `422`.

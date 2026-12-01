@@ -21,7 +21,7 @@ with explainable predictions via SHAP.
 Requirements: Python 3.11, Git.
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/EyaHenchiri/SentinelAI.git
 cd SentinelAI
 python -m venv .venv
 ```
